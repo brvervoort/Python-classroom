@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klaslokaal Programmeeromgeving — Startpagina</title>
+<style>
+  :root {
+    --bg: #1e1f22;
+    --panel: #25272b;
+    --panel2: #2b2d31;
+    --line: #3a3d42;
+    --text: #d7d9dc;
+    --dim: #8b9097;
+    --acc: #4f9cf7;
+    --ok: #5fd38d;
+    --pico: #c51a4a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 18px 28px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header span.badge {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--dim);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  main {
+    flex: 1;
+    max-width: 1020px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 36px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .intro {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .intro h2 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    color: #fff;
+  }
+  .intro p {
+    margin: 0;
+    color: var(--dim);
+    font-size: 16px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 26px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  }
+  .card.py:hover { border-color: var(--acc); }
+  .card.pico:hover { border-color: var(--pico); }
+
+  .preview-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #161719;
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .preview-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease;
+  }
+  .card:hover .preview-wrap img {
+    transform: scale(1.03);
+  }
+
+  .card-body {
+    padding: 22px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .icon-box {
+    width: 46px;
+    height: 46px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+  }
+  .card.py .icon-box {
+    background: rgba(79, 156, 247, 0.15);
+    border: 1px solid rgba(79, 156, 247, 0.4);
+  }
+  .card.pico .icon-box {
+    background: rgba(197, 26, 74, 0.16);
+    border: 1px solid rgba(197, 26, 74, 0.45);
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 19px;
+    color: #fff;
+  }
+  .card .sub {
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+  .card p.desc {
+    margin: 0 0 14px;
+    color: var(--text);
+    font-size: 14px;
+  }
+  .features {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--dim);
+    flex: 1;
+  }
+  .features li::before {
+    content: "✔ ";
+    color: var(--ok);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14.5px;
+    color: #fff;
+    transition: filter 0.15s ease;
+  }
+  .card.py .cta { background: #2b6cb0; }
+  .card.pico .cta { background: var(--pico); }
+  .card:hover .cta { filter: brightness(1.12); }
+
+  footer {
+    text-align: center;
+    padding: 16px;
+    color: var(--dim);
+    font-size: 12.5px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💻 Klaslokaal Programmeeromgeving</h1>
+  <span class="badge">Direct in de browser • Geen installatie nodig</span>
+</header>
+
+<main>
+  <div class="intro">
+    <h2>Kies je werkomgeving</h2>
+    <p>Selecteer hieronder of je standaard Python-code wilt schrijven of met de Raspberry Pi Pico aan de slag gaat.</p>
+  </div>
+
+  <div class="grid">
+    <!-- Kaart 1: Python Klaslokaal -->
+    <a class="card py" href="python-klaslokaal_v1.html">
+      <div class="preview-wrap">
+        <img src="afbeeldingen/python-preview.png" alt="Voorbeeldweergave van Python Klaslokaal">
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="icon-box">🐍</div>
+          <div>
+            <h3>Python Klaslokaal</h3>
+            <div class="sub">Standaard Python 3 &amp; Data-analyse</div>
+          </div>
+        </div>
+        <p class="desc">
+          Volledige Python-editor met interactieve shell en bestandsbeheer in de browser (Pyodide).
+        </p>
+        <ul class="features">
+          <li>Code uitvoeren met <code>input()</code> en foutmeldingen in de shell</li>
+          <li>Ondersteuning voor o.a. NumPy, pandas en matplotlib-grafieken</li>
+          <li>Meerdere bestanden, mappen, zip-export en lokale pc-map koppelen</li>
+        </ul>
+        <div class="cta">▶ Open Python Klaslokaal</div>
+      </div>
+    </a>
+
+    <!-- Kaart 2: Pico Klaslokaal -->
+    <a class="card pico" href="pico-simulator_v2_8.html">
+      <div class="preview-wrap">
+        <img src="afbeeldingen/pico-preview.png" alt="Voorbeeldweergave van Pico Klaslokaal + Grove Shield Simulator">
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="icon-box">🍓</div>
+          <div>
+            <h3>Pico Klaslokaal + Simulator</h3>
+            <div class="sub">MicroPython &amp; Seeed Grove Shield</div>
+          </div>
+        </div>
+        <p class="desc">
+          Programmeer voor de Raspberry Pi Pico met live hardware-simulatie of koppel een echte Pico via USB.
+        </p>
+        <ul class="features">
+          <li>Interactief Grove Shield met LED's, knoppen, sensoren, zoemer en LCD</li>
+          <li>Rechtstreeks verbinden met een fysieke USB-Pico (Chrome / Edge)</li>
+          <li>Ingebouwde klaslokaal-bibliotheken (DHT20, BME280, LCD1602, SCD30…)</li>
+        </ul>
+        <div class="cta">▶ Open Pico Klaslokaal</div>
+      </div>
+    </a>
+  </div>
+</main>
+
+<footer>
+  Tip: Gebruik <strong>Google Chrome</strong> of <strong>Microsoft Edge</strong> op een computer voor volledige ondersteuning van lokale mappen en USB-Pico.
+</footer>
+
+</body>
+</html>

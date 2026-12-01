@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python Klaslokaal</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<style>
+  :root{--bg:#1e1f22;--panel:#25272b;--panel2:#2b2d31;--line:#3a3d42;--text:#d7d9dc;--dim:#8b9097;--acc:#4f9cf7;--ok:#5fd38d;--err:#ff6b6b;--warn:#f0b35a}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:15px;margin:0 8px 0 0;font-weight:600}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.run{background:#2e7d4f;border-color:#2e7d4f;color:#fff;font-weight:600}
+  button.run:hover{background:#38985f}
+  button:disabled{opacity:.5;cursor:default}
+  #status{margin-left:auto;color:var(--dim);font-size:12px}
+  #main{flex:1;display:flex;min-height:0}
+  aside{width:250px;min-width:160px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .sh{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;color:var(--dim);font-size:11px;letter-spacing:.06em;border-bottom:1px solid var(--line)}
+  .sh .btns{display:flex;gap:2px}
+  .sh .btns button{background:none;border:none;padding:2px 5px;font-size:14px;color:var(--text)}
+  .sh .btns button:hover{background:var(--panel2)}
+  #tree{flex:1;overflow:auto;padding:4px 0;user-select:none}
+  .row{padding:3px 8px;white-space:nowrap;cursor:pointer;color:var(--text)}
+  .row:hover{background:var(--panel2)}
+  .row.sel{background:#2f3b4f}
+  .row.cur{color:var(--acc)}
+  .row .tw{display:inline-block;width:14px;color:var(--dim)}
+  .root{font-weight:600;color:var(--dim);font-size:12px}
+  #work{flex:1;display:flex;flex-direction:column;min-width:0}
+  #tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;min-height:34px}
+  .tab{display:flex;align-items:center;gap:6px;padding:7px 12px;border-right:1px solid var(--line);cursor:pointer;color:var(--dim);white-space:nowrap}
+  .tab.on{background:#212121;color:var(--text);box-shadow:inset 0 -2px var(--acc)}
+  .tab .x{opacity:.6;padding:0 3px;border-radius:3px}
+  .tab .x:hover{background:var(--line);opacity:1}
+  .tab .dot{color:var(--warn)}
+  #editorWrap{flex:1;min-height:80px;position:relative}
+  .CodeMirror{position:absolute;inset:0;height:auto;font:14px/1.5 "Cascadia Code",Consolas,Menlo,monospace}
+  #split{height:6px;background:var(--line);cursor:row-resize}
+  #split:hover{background:var(--acc)}
+  #term{height:260px;display:flex;flex-direction:column;background:#161719;min-height:80px}
+  #termbar{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;background:var(--panel);color:var(--dim);font-size:11px;letter-spacing:.06em}
+  #termbar button{padding:1px 8px;font-size:11px}
+  #out{flex:1;overflow:auto;padding:8px 12px;font:13px/1.45 "Cascadia Code",Consolas,Menlo,monospace}
+  .l{white-space:pre-wrap;word-break:break-word}
+  .l.err{color:var(--err)} .l.sys{color:var(--dim)} .l.cmd{color:var(--acc)} .l.ok{color:var(--ok)}
+  #out img{max-width:min(100%,640px);background:#fff;border-radius:4px;margin:6px 0;display:block}
+  #inrow{display:flex;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--line);font:13px "Cascadia Code",Consolas,Menlo,monospace}
+  #ps{color:var(--ok);white-space:pre}
+  #inrow.waiting{background:#1d2b3d;box-shadow:inset 0 0 0 1px var(--acc)}
+  #inrow.waiting #ps{color:var(--acc)}
+  header{flex-wrap:wrap}
+  #cmd{flex:1;background:none;border:none;outline:none;color:var(--text);font:inherit}
+  #loading{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10}
+  .spin{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  #infoBack{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  #infoBack.open{display:flex}
+  #info{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:760px;width:100%;max-height:90vh;display:flex;flex-direction:column}
+  #info header{border-radius:10px 10px 0 0}
+  #infoBody{overflow:auto;padding:4px 20px 18px}
+  #infoBody h3{margin:18px 0 6px;font-size:14px;color:var(--acc)}
+  #infoBody ul{margin:0;padding-left:20px}
+  #infoBody li{margin:3px 0}
+  #infoBody code,#infoBody kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px Consolas,Menlo,monospace}
+  .yes{color:var(--ok)} .no{color:var(--err)} .mid{color:var(--warn)}
+  @media (max-width:700px){aside{width:150px}}
+
+  /* Licht/donker thema */
+  body.light-theme{
+    --bg:#f2f4f7;--panel:#ffffff;--panel2:#e9edf2;--line:#c8d0d9;
+    --text:#1f2933;--dim:#57626d;
+    --err:#c62828;--warn:#a15c00;--ok:#1b7f4b;
+  }
+  body.light-theme .row.sel{background:#d7e4f5}
+  body.light-theme .row:hover{background:#e6ebf1}
+  body.light-theme .tab{color:var(--dim)}
+  body.light-theme .tab.on{background:#ffffff;color:var(--text)}
+  body.light-theme #status{color:var(--dim)}
+  body.light-theme #themeToggle{font-size:15px;line-height:1;padding:5px 9px}
+
+  /* Editor */
+  body.light-theme .CodeMirror{background:#ffffff;color:#1f2933}
+  body.light-theme .CodeMirror-gutters{background:#f4f6f8;border-right:1px solid var(--line)}
+  body.light-theme .CodeMirror-linenumber{color:#7a848e}
+  body.light-theme .CodeMirror-cursor{border-left:2px solid #1f2933}
+  body.light-theme .CodeMirror-selected{background:#cfe0f7 !important}
+  body.light-theme .CodeMirror-activeline-background{background:#f2f6fa}
+  body.light-theme .cm-keyword{color:#8a2be2}
+  body.light-theme .cm-def{color:#0b5394}
+  body.light-theme .cm-variable{color:#1f2933}
+  body.light-theme .cm-variable-2{color:#0b5394}
+  body.light-theme .cm-variable-3{color:#0b7285}
+  body.light-theme .cm-property{color:#1f2933}
+  body.light-theme .cm-operator{color:#4a5560}
+  body.light-theme .cm-comment{color:#6b7280}
+  body.light-theme .cm-string{color:#0a7d33}
+  body.light-theme .cm-string-2{color:#0a7d33}
+  body.light-theme .cm-number{color:#a35200}
+  body.light-theme .cm-atom{color:#a35200}
+  body.light-theme .cm-builtin{color:#7c3aed}
+  body.light-theme .cm-tag{color:#c62828}
+  body.light-theme .cm-attribute{color:#8a5a00}
+  body.light-theme .cm-bracket{color:#4a5560}
+  body.light-theme .CodeMirror-matchingbracket{color:#0b5394 !important;background:#d7e4f5 !important}
+
+  /* Shell */
+  body.light-theme #term{background:#ffffff}
+  body.light-theme #termbar{background:#f4f6f8;color:var(--dim)}
+  body.light-theme #termbar button{background:#e9edf2;color:var(--text);border-color:var(--line)}
+  body.light-theme #out{background:#ffffff;color:#1f2933}
+  body.light-theme .l{color:#1f2933}
+  body.light-theme .l.err{color:var(--err)}
+  body.light-theme .l.sys{color:var(--dim)}
+  body.light-theme .l.cmd{color:#0b5394}
+  body.light-theme .l.ok{color:var(--ok)}
+  body.light-theme #inrow{background:#ffffff}
+  body.light-theme #ps{color:var(--ok)}
+  body.light-theme #cmd{color:#1f2933}
+  body.light-theme ::selection{background:#b8d4f5;color:#1f2933}
+  
+  .hdr-right{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+  #status{margin-left:auto}
+  .hdr-right #status{margin-left:0}
+</style>
+</head>
+<body>
+<div id="loading"><div class="spin"></div><div>Python wordt geladen… (eerste keer even geduld)</div></div>
+<div id="app">
+  <header>
+    <h1>🐍 Python Klaslokaal</h1>
+    <button class="run" id="btnRun" title="Ctrl+Enter">▶ Uitvoeren</button>
+    <button id="btnUndo" title="Ctrl+Z">↶ Ongedaan</button>
+    <button id="btnRedo" title="Ctrl+Y of Ctrl+Shift+Z">↷ Opnieuw</button>
+    <button id="btnSave" title="Ctrl+S: bewaart in je project (en in de gekoppelde pc-map)">💾 Opslaan</button>
+    <button id="btnToPc" title="Ctrl+Shift+S: dit bestand op je pc bewaren (kies zelf de map)">⬇ Bestand op pc</button>
+    <button id="btnZip" title="Het hele project als zip op je pc bewaren">📦 Zip</button>
+    <button id="btnPc" title="Een echte map op deze computer koppelen (Chrome/Edge)">💻 Open map van deze pc</button>
+    <span id="status">bezig met laden…</span>
+    <div class="hdr-right">
+      <button id="btnInfo" title="Wat werkt wel en niet?">ℹ Info</button>
+      <button id="themeToggle" title="Wissel tussen donker en licht">☀️</button>
+    </div>
+  </header>
+  <div id="main">
+    <aside>
+      <div class="sh"><span>BESTANDEN</span>
+        <span class="btns">
+          <button id="bNewFile" title="Nieuw bestand">📄</button>
+          <button id="bNewDir" title="Nieuwe map">📁</button>
+          <button id="bUndoF" title="Laatste bestandsactie ongedaan maken (nieuw, hernoemen, verwijderen)">⟲</button>
+          <button id="bRename" title="Hernoemen">✎</button>
+          <button id="bDel" title="Verwijderen">🗑</button>
+          <button id="bUp" title="Bestand uploaden">⬆</button>
+          <button id="bRef" title="Vernieuwen">↻</button>
+        </span>
+      </div>
+      <div id="tree"></div>
+      <input type="file" id="upload" multiple hidden>
+    </aside>
+    <section id="work">
+      <div id="tabs"></div>
+      <div id="editorWrap"><textarea id="code"></textarea></div>
+      <div id="split"></div>
+      <div id="term">
+        <div id="termbar"><span>SHELL</span><span><button id="bHelp">help</button> <button id="bClear">wissen</button></span></div>
+        <div id="out"></div>
+        <div id="inrow"><span id="ps">$</span><input id="cmd" autocomplete="off" spellcheck="false" placeholder="typ een commando of Python-code…"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="infoBack">
+  <div id="info" role="dialog" aria-label="Info">
+    <header><h1>ℹ Wat werkt wel en niet?</h1><button id="infoClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div id="infoBody">
+      <h3>Jouw browser</h3>
+      <ul id="infoBrowser"></ul>
+
+      <h3><span class="yes">✔</span> Dit werkt</h3>
+      <ul>
+        <li>Python-code schrijven en uitvoeren (knop <b>▶ Uitvoeren</b> of <kbd>Ctrl</kbd>+<kbd>Enter</kbd>), met foutmeldingen in de shell.</li>
+        <li>Meerdere bestanden en mappen; je kunt andere eigen bestanden importeren (<code>import mijnmodule</code>) en bestanden lezen en schrijven met <code>open()</code>.</li>
+        <li><code>input()</code>: de vraag verschijnt onderaan in de shell, typ je antwoord en druk op Enter (<kbd>Ctrl</kbd>+<kbd>C</kbd> = afbreken).</li>
+        <li>Bibliotheken: NumPy, pandas, SciPy, matplotlib, scikit-learn en nog veel meer worden automatisch geladen bij <code>import</code>. Typ <code>pip available</code> in de shell voor de volledige lijst.</li>
+        <li>Pure Python-pakketten van PyPI: <code>pip install pakketnaam</code> (of gewoon <code>import</code>, dan wordt het automatisch geprobeerd).</li>
+        <li>Grafieken met <code>plt.show()</code> verschijnen in de shell.</li>
+        <li>Shell-commando's: <code>ls</code>, <code>cd</code>, <code>cat</code>, <code>mkdir</code>, <code>touch</code>, <code>rm</code>, <code>mv</code>, <code>python bestand.py</code>, <code>pip</code>. Alles wat anders is, wordt als Python uitgevoerd.</li>
+        <li>Ongedaan maken: <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> in de editor, en de knop <b>⟲</b> bij de bestanden (nieuw, hernoemen, verwijderen).</li>
+      </ul>
+
+      <h3><span class="mid">◐</span> Dit werkt met voorwaarden</h3>
+      <ul>
+        <li><b>Native pakketten</b> (met C, C++, Fortran of Rust): alleen als ze ingebouwd zijn in Pyodide of als WebAssembly-wheel op PyPI staan. Eigen wheel: upload de <code>.whl</code> met ⬆ en typ <code>pip install bestand.whl</code>.</li>
+        <li><b>Internet:</b> Python en pakketten worden bij het starten van het internet gehaald. Zonder verbinding start de pagina niet.</li>
+        <li><b>requests / urllib:</b> werken alleen naar sites die dat in de browser toestaan (CORS). Veel API's en servers zijn niet bereikbaar.</li>
+        <li><b>Snelheid:</b> Python draait trager dan op een gewone installatie. Voor schoolopdrachten meestal geen probleem.</li>
+        <li><b>Geheugen:</b> zeer grote bestanden of zware berekeningen kunnen de tab doen vastlopen.</li>
+      </ul>
+
+      <h3><span class="no">✘</span> Dit werkt niet</h3>
+      <ul>
+        <li><b>Vensters en GUI's:</b> <code>tkinter</code>, <code>turtle</code> en <code>pygame</code> met een eigen venster.</li>
+        <li><b>Processen en threads:</b> <code>multiprocessing</code>, <code>subprocess</code>, <code>os.system</code>; <code>threading</code> is beperkt.</li>
+        <li><b>Sockets:</b> rechtstreekse netwerkverbindingen, databaseservers, e-mail (<code>smtplib</code>).</li>
+        <li><b>Pakketten zonder WebAssembly-versie</b>, zoals vermoedelijk PyTorch en TensorFlow.</li>
+        <li><b>Een programma stoppen:</b> er is geen stopknop. Een oneindige lus (<code>while True:</code> zonder einde) laat de tab vastlopen: ververs de pagina. Het script is vóór het uitvoeren opgeslagen.</li>
+        <li><b>Variabelen onthouden tussen twee uitvoeringen:</b> elk script begint opnieuw. Alleen in de shell zelf blijven variabelen bestaan.</li>
+      </ul>
+
+      <h3>Bewaren, kijk uit!</h3>
+      <ul>
+        <li>De map <b>Mijn project</b> staat in de browser. Wis je de sitegegevens, gebruik je een privévenster of een andere computer, dan is ze weg.</li>
+        <li>Bewaar belangrijk werk op je pc: <b>⬇ Bestand op pc</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>), <b>📦 Zip</b> voor het hele project, of koppel een echte map met <b>💻 Open map van deze pc</b>. Bij een gekoppelde map wordt elke keer dat je opslaat ook naar die map geschreven.</li>
+        <li>De pc-map werkt alleen in Chrome of Edge op een computer, en je moet elke keer opnieuw toestemming geven.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/* Pyodide laden: eerst de nieuwste (314.x, kan wasm-wheels van PyPI installeren), anders de oudere 0.29.4 */
+const PYODIDE_VERSIONS = ['v314.0.1', 'v0.29.4'];
+window.pyodideScript = (async () => {
+  for (const v of PYODIDE_VERSIONS) {
+    const base = 'https://cdn.jsdelivr.net/pyodide/' + v + '/full/';
+    try {
+      await new Promise((ok, no) => {
+        const s = document.createElement('script'); s.src = base + 'pyodide.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
+      });
+      window.PYODIDE_BASE = base; window.PYODIDE_V = v; return;
+    } catch (e) { /* volgende versie proberen */ }
+  }
+  throw new Error('Pyodide kon niet van cdn.jsdelivr.net geladen worden');
+})();
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const WORK = '/work';
+let py, FS, pcMount = null, pcName = '', cwd = WORK, sel = WORK, current = null, running = false, mplPatched = false;
+const docs = new Map();
+const expanded = new Set([WORK]);
+let replNs, buf = null;
+const hist = []; let hi = 0;
+
+/* ---------- editor ---------- */
+const cm = CodeMirror.fromTextArea($('#code'), {
+  mode: 'python', theme: 'material-darker', lineNumbers: true, indentUnit: 4,
+  matchBrackets: true, autoCloseBrackets: true,
+  extraKeys: {
+    Tab: c => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('    ', 'end'),
+    'Shift-Tab': c => c.indentSelection('subtract'),
+    'Ctrl-Enter': () => { run(); }, 'Cmd-Enter': () => { run(); },
+    'Ctrl-S': () => { saveAll(); }, 'Cmd-S': () => { saveAll(); },
+    'Shift-Ctrl-S': () => { saveFileToPc(); }, 'Shift-Cmd-S': () => { saveFileToPc(); },
+    'Ctrl-Z': c => c.undo(), 'Cmd-Z': c => c.undo(),
+    'Ctrl-Y': c => c.redo(), 'Shift-Ctrl-Z': c => c.redo(), 'Shift-Cmd-Z': c => c.redo()
+  }
+});
+cm.on('change', renderTabs);
+
+/* ---------- terminal ---------- */
+function out(text, cls) {
+  const d = document.createElement('div'); d.className = 'l ' + (cls || ''); d.textContent = text;
+  const o = $('#out'); o.appendChild(d); o.scrollTop = o.scrollHeight;
+}
+window.pyShowPlot = b64 => {
+  const i = document.createElement('img'); i.src = 'data:image/png;base64,' + b64;
+  const o = $('#out'); o.appendChild(i); o.scrollTop = o.scrollHeight;
+};
+function setStatus(t) { $('#status').textContent = t; }
+function updatePs() { $('#ps').textContent = buf !== null ? '...' : cwd.replace(/^\/work/, '~') + ' $'; }
+
+/* ---------- bestandssysteem helpers ---------- */
+const isDir = p => { try { return FS.isDir(FS.stat(p).mode); } catch { return false; } };
+const exists = p => FS.analyzePath(p).exists;
+const join = (a, b) => a.replace(/\/$/, '') + '/' + b;
+const base = p => p.split('/').filter(Boolean).pop() || p;
+const parent = p => '/' + p.split('/').filter(Boolean).slice(0, -1).join('/');
+function resolve(p) {
+  if (!p.startsWith('/')) p = cwd + '/' + p;
+  const parts = [];
+  for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') parts.pop(); else parts.push(s); }
+  return '/' + parts.join('/');
+}
+function rmrf(p) {
+  if (isDir(p)) { for (const n of FS.readdir(p)) if (n !== '.' && n !== '..') rmrf(join(p, n)); FS.rmdir(p); }
+  else FS.unlink(p);
+}
+function persistWork() {
+  return new Promise(r => { try { FS.syncfs(false, () => r()); } catch { r(); } });
+}
+async function syncAll() {
+  await persistWork();
+  if (pcMount) { try { await pcMount.syncfs(); } catch (e) { out('Kon niet naar de pc-map schrijven: ' + e.message, 'err'); } }
+}
+function targetDir() {
+  if (sel && exists(sel)) return isDir(sel) ? sel : parent(sel);
+  return WORK;
+}
+
+/* ---------- boom ---------- */
+function renderTree() {
+  const t = $('#tree'); t.innerHTML = '';
+  addNode(t, WORK, 'Mijn project', 0, true);
+  if (pcMount) addNode(t, '/pc', '💻 ' + pcName + ' (pc)', 0, true);
+}
+function addNode(container, path, label, depth, root) {
+  let dir = isDir(path);
+  const row = document.createElement('div');
+  row.className = 'row' + (root ? ' root' : '') + (path === sel ? ' sel' : '') + (path === current ? ' cur' : '');
+  row.style.paddingLeft = (8 + depth * 14) + 'px';
+  const tw = document.createElement('span'); tw.className = 'tw'; tw.textContent = dir ? (expanded.has(path) ? '▾' : '▸') : '';
+  row.append(tw, (dir && !root ? '📁 ' : (!dir ? '📄 ' : '')) + label);
+  row.onclick = () => {
+    sel = path;
+    if (dir) { expanded.has(path) ? expanded.delete(path) : expanded.add(path); cwd = path; updatePs(); try { py.runPython('import os;os.chdir(' + JSON.stringify(cwd) + ')'); } catch {} }
+    else openFile(path);
+    renderTree();
+  };
+  container.appendChild(row);
+  if (dir && expanded.has(path)) {
+    let names = FS.readdir(path).filter(n => n !== '.' && n !== '..' && n !== '__pycache__');
+    names.sort((a, b) => {
+      const da = isDir(join(path, a)), db = isDir(join(path, b));
+      return da === db ? a.localeCompare(b) : (da ? -1 : 1);
+    });
+    for (const n of names) addNode(container, join(path, n), n, depth + 1, false);
+  }
+}
+
+/* ---------- bestanden openen / tabs ---------- */
+function openFile(path) {
+  if (!docs.has(path)) {
+    let text;
+    try {
+      const st = FS.stat(path);
+      if (st.size > 1500000) { alert('Dit bestand is te groot om te openen.'); return; }
+      text = FS.readFile(path, { encoding: 'utf8' });
+    } catch (e) { alert('Kan bestand niet openen: ' + e.message); return; }
+    if (text.includes('\u0000')) { alert('Dit lijkt geen tekstbestand.'); return; }
+    docs.set(path, new CodeMirror.Doc(text, /\.py$/.test(path) ? 'python' : 'text/plain'));
+  }
+  switchTo(path);
+}
+function switchTo(path) {
+  current = path; cm.swapDoc(docs.get(path)); renderTabs(); renderTree(); cm.focus();
+}
+function renderTabs() {
+  const t = $('#tabs'); t.innerHTML = '';
+  for (const [p, d] of docs) {
+    const el = document.createElement('div'); el.className = 'tab' + (p === current ? ' on' : '');
+    el.onclick = () => switchTo(p);
+    const name = document.createElement('span'); name.textContent = base(p);
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = d.isClean() ? '' : '●';
+    const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕';
+    x.onclick = ev => { ev.stopPropagation(); closeTab(p); };
+    el.append(name, dot, x); t.appendChild(el);
+  }
+}
+function closeTab(p) {
+  const d = docs.get(p);
+  if (d && !d.isClean() && !confirm('Niet-opgeslagen wijzigingen in ' + base(p) + ' weggooien?')) return;
+  docs.delete(p);
+  if (current === p) {
+    const next = [...docs.keys()].pop();
+    if (next) switchTo(next); else { current = null; cm.swapDoc(new CodeMirror.Doc('', 'python')); renderTabs(); renderTree(); }
+  } else renderTabs();
+}
+async function saveAll() {
+  for (const [p, d] of docs) {
+    if (!d.isClean()) { try { FS.writeFile(p, d.getValue()); d.markClean(); } catch (e) { out('Opslaan mislukt (' + base(p) + '): ' + e.message, 'err'); } }
+  }
+  await syncAll(); renderTabs();
+}
+
+/* ---------- bestandsacties ---------- */
+$('#bNewFile').onclick = async () => {
+  const n = prompt('Naam van het nieuwe bestand (bv. oefening1.py):'); if (!n) return;
+  const p = join(targetDir(), n);
+  if (exists(p)) { alert('Bestaat al.'); return; }
+  FS.writeFile(p, ''); expanded.add(targetDir()); await syncAll(); sel = p; openFile(p); renderTree();
+  pushUndo('nieuw bestand ' + n, async () => deletePath(p, false));
+};
+$('#bNewDir').onclick = async () => {
+  const n = prompt('Naam van de nieuwe map:'); if (!n) return;
+  const p = join(targetDir(), n);
+  if (exists(p)) { alert('Bestaat al.'); return; }
+  FS.mkdir(p); expanded.add(targetDir()); expanded.add(p); await syncAll(); renderTree();
+  pushUndo('nieuwe map ' + n, async () => deletePath(p, false));
+};
+$('#bRename').onclick = async () => {
+  if (!sel || sel === WORK || sel === '/pc') return;
+  const n = prompt('Nieuwe naam:', base(sel)); if (!n || n === base(sel)) return;
+  const np = join(parent(sel), n);
+  if (exists(np)) { alert('Bestaat al.'); return; }
+  const old = sel;
+  renamePath(old, np); sel = np; await syncAll(); renderTabs(); renderTree();
+  pushUndo('hernoemd ' + base(old), async () => { renamePath(np, old); sel = old; });
+};
+$('#bDel').onclick = async () => {
+  if (!sel || sel === WORK || sel === '/pc') return;
+  if (!confirm('"' + base(sel) + '" verwijderen? (met ⟲ kun je dit ongedaan maken)')) return;
+  try { await deletePath(sel, true); } catch (e) { alert(e.message); return; }
+  sel = WORK; await syncAll(); renderTree();
+};
+$('#bUndoF').onclick = async () => {
+  const u = undoStack.pop();
+  if (!u) { out('Geen bestandsactie om ongedaan te maken.', 'sys'); return; }
+  try { await u.fn(); out('Ongedaan gemaakt: ' + u.label, 'sys'); } catch (e) { out('Ongedaan maken mislukt: ' + e.message, 'err'); }
+  await syncAll(); renderTabs(); renderTree();
+};
+$('#btnUndo').onclick = () => { cm.undo(); cm.focus(); };
+$('#btnRedo').onclick = () => { cm.redo(); cm.focus(); };
+$('#btnToPc').onclick = saveFileToPc;
+$('#btnZip').onclick = saveZip;
+$('#btnInfo').onclick = () => {
+  const ok = (b, t, nee) => '<li><span class="' + (b ? 'yes">✔' : 'no">✘') + '</span> ' + (b ? t : nee) + '</li>';
+  $('#infoBrowser').innerHTML =
+    '<li>Python: ' + (window.PYODIDE_V ? 'Pyodide ' + window.PYODIDE_V : 'nog niet geladen') + '</li>' +
+    ok('Suspending' in WebAssembly, '<code>input()</code> in de shell werkt', '<code>input()</code> komt als pop-up (gebruik Chrome of Edge 137+ voor invoer in de shell)') +
+    ok(!!window.showDirectoryPicker, 'echte pc-map koppelen werkt', 'pc-map koppelen werkt hier niet (gebruik Chrome of Edge op een computer)') +
+    ok(!!window.showSaveFilePicker, 'bestand op een zelfgekozen plek bewaren werkt', 'bestanden worden gedownload naar je downloadmap');
+  $('#infoBack').classList.add('open');
+};
+const closeInfo = () => $('#infoBack').classList.remove('open');
+$('#infoClose').onclick = closeInfo;
+$('#infoBack').onclick = e => { if (e.target.id === 'infoBack') closeInfo(); };
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
+
+/* ongedaan-stack voor bestandsacties */
+const undoStack = [];
+function pushUndo(label, fn) { undoStack.push({ label, fn }); if (undoStack.length > 30) undoStack.shift(); }
+function snap(p) {
+  if (isDir(p)) return { dir: true, kids: FS.readdir(p).filter(n => n !== '.' && n !== '..').map(n => [n, snap(join(p, n))]) };
+  return { data: FS.readFile(p) };
+}
+function restore(p, s) {
+  if (s.dir) { FS.mkdir(p); for (const [n, k] of s.kids) restore(join(p, n), k); }
+  else FS.writeFile(p, s.data);
+}
+async function deletePath(p, record) {
+  await saveAll();
+  const s = record ? snap(p) : null;
+  rmrf(p);
+  for (const k of [...docs.keys()]) if (k === p || k.startsWith(p + '/')) { docs.get(k).markClean(); closeTab(k); }
+  if (record) pushUndo('verwijderd: ' + base(p), async () => { restore(p, s); });
+}
+function renamePath(a, b) {
+  FS.rename(a, b);
+  for (const [p, d] of [...docs]) if (p === a || p.startsWith(a + '/')) {
+    const np = b + p.slice(a.length); docs.delete(p); docs.set(np, d); if (current === p) current = np;
+  }
+}
+
+/* opslaan op de pc */
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function saveFileToPc() {
+  if (!current) { out('Open eerst een bestand om op je pc te bewaren.', 'err'); return; }
+  await saveAll();
+  const text = docs.get(current).getValue(), name = base(current);
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: name });
+      const w = await h.createWritable(); await w.write(text); await w.close();
+      out('Opgeslagen op je pc: ' + h.name, 'sys');
+    } catch (e) { if (e.name !== 'AbortError') out('Opslaan op pc mislukt: ' + e.message, 'err'); }
+  } else { download(new Blob([text], { type: 'text/plain' }), name); out('Gedownload: ' + name, 'sys'); }
+}
+async function saveZip() {
+  await saveAll();
+  const z = new JSZip();
+  const add = (p, rel) => {
+    for (const n of FS.readdir(p)) {
+      if (n === '.' || n === '..' || n === '__pycache__') continue;
+      const fp = join(p, n), r = rel ? rel + '/' + n : n;
+      if (isDir(fp)) { z.folder(r); add(fp, r); } else z.file(r, FS.readFile(fp));
+    }
+  };
+  add(WORK, '');
+  download(await z.generateAsync({ type: 'blob' }), 'mijn-project.zip');
+  out('Project als zip gedownload (mijn-project.zip).', 'sys');
+}
+$('#bUp').onclick = () => $('#upload').click();
+$('#upload').onchange = async e => {
+  const dir = targetDir();
+  for (const f of e.target.files) FS.writeFile(join(dir, f.name), new Uint8Array(await f.arrayBuffer()));
+  e.target.value = ''; expanded.add(dir); await syncAll(); renderTree();
+};
+$('#bRef').onclick = async () => {
+  if (pcMount) { try { await pcMount.syncfs(true); } catch (e) { out(e.message, 'err'); } }
+  renderTree();
+};
+$('#btnPc').onclick = openPc;
+$('#btnSave').onclick = saveAll;
+$('#btnRun').onclick = run;
+$('#bClear').onclick = () => { $('#out').innerHTML = ''; };
+$('#bHelp').onclick = help;
+
+async function openPc() {
+  if (!window.showDirectoryPicker) {
+    out('Je browser kan geen mappen van de pc koppelen. Gebruik Chrome of Edge (op een computer). Je kunt wel bestanden uploaden met ⬆.', 'err'); return;
+  }
+  try {
+    const h = await showDirectoryPicker({ mode: 'readwrite' });
+    if (pcMount) { try { FS.unmount('/pc'); } catch {} }
+    else if (!exists('/pc')) FS.mkdir('/pc');
+    pcMount = await py.mountNativeFS('/pc', h); pcName = h.name;
+    expanded.add('/pc'); sel = '/pc'; cwd = '/pc'; updatePs(); renderTree();
+    out('Map "' + h.name + '" is gekoppeld als /pc. Wijzigingen worden naar je computer geschreven.', 'sys');
+  } catch (e) { if (e.name !== 'AbortError') out('Koppelen mislukt: ' + e.message, 'err'); }
+}
+
+/* ---------- Python uitvoeren ---------- */
+const SETUP = String.raw`
+import sys, os, importlib, runpy, builtins
+from js import window
+
+try:
+    from pyodide.ffi import run_sync, can_run_sync
+except ImportError:
+    run_sync = None
+    def can_run_sync():
+        return False
+
+_warned = [False]
+def _input(prompt=''):
+    prompt = str(prompt)
+    if can_run_sync():
+        v = run_sync(window.shellInput(prompt))
+        if v == '\x00INT':
+            raise KeyboardInterrupt
+        if v == '\x00EOF':
+            raise EOFError('EOF when reading a line')
+        return str(v)
+    # noodoplossing voor browsers zonder JSPI (Firefox, Safari)
+    if not _warned[0]:
+        _warned[0] = True
+        window.shellNote('Deze browser kan input() niet in de shell tonen (Chrome/Edge 137+ nodig). Er komt een pop-up.')
+    v = window.prompt(prompt)
+    if v is None:
+        raise EOFError('input() geannuleerd')
+    print(prompt + v)
+    return str(v)
+builtins.input = _input
+
+def run_file(path):
+    d = os.path.dirname(path)
+    old = os.getcwd()
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    importlib.invalidate_caches()
+    for n, m in list(sys.modules.items()):
+        f = getattr(m, '__file__', None)
+        if isinstance(f, str) and (f.startswith('/work/') or f.startswith('/pc/')):
+            del sys.modules[n]
+    os.chdir(d)
+    try:
+        runpy.run_path(path, run_name='__main__')
+    finally:
+        os.chdir(old)
+
+def missing_imports(code, d):
+    from pyodide.code import find_imports
+    import importlib.util
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    importlib.invalidate_caches()
+    r = []
+    for n in find_imports(code):
+        try:
+            if importlib.util.find_spec(n) is None:
+                r.append(n)
+        except Exception:
+            r.append(n)
+    return r
+
+def patch_mpl():
+    import matplotlib
+    matplotlib.use('agg')
+    import matplotlib.pyplot as plt, io, base64
+    def show(*a, **k):
+        for n in plt.get_fignums():
+            b = io.BytesIO()
+            plt.figure(n).savefig(b, format='png', dpi=100, bbox_inches='tight')
+            window.pyShowPlot(base64.b64encode(b.getvalue()).decode())
+        plt.close('all')
+    plt.show = show
+`;
+
+async function patchMpl(code) {
+  if (!mplPatched && /matplotlib|pyplot/.test(code)) { py.runPython('patch_mpl()'); mplPatched = true; }
+}
+async function pipInstall(names) {
+  await py.loadPackage('micropip');
+  py.globals.set('_pkgs', names);
+  await py.runPythonAsync('import micropip\nawait micropip.install(_pkgs.to_py())');
+}
+async function prepare(code, dir) {
+  await py.loadPackagesFromImports(code);
+  const miss = py.globals.get('missing_imports')(code, dir).toJs();
+  for (const m of miss) {
+    out('Bibliotheek "' + m + '" zit er niet bij, proberen te installeren met pip…', 'sys');
+    try { await pipInstall([m]); out('✔ ' + m + ' geïnstalleerd', 'sys'); }
+    catch (e) { out('Kon "' + m + '" niet installeren: er is geen pure-Python- of WebAssembly-versie van beschikbaar (of de naam klopt niet). Typ "pip available" om te zien wat ingebouwd is.', 'err'); }
+  }
+  await patchMpl(code);
+}
+function cleanTb(m) {
+  const L = m.trim().split('\n'), r = [];
+  for (let i = 0; i < L.length; i++) {
+    if (/File "(\/lib\/python|<exec>)/.test(L[i])) { if (/^\s{4}/.test(L[i + 1] || '')) i++; continue; }
+    r.push(L[i]);
+  }
+  return r.join('\n');
+}
+function showError(e) {
+  const m = String(e.message || e);
+  if (/SystemExit/.test(m) && !/Error/.test(m.replace(/SystemExit/g, ''))) return;
+  out(cleanTb(m), 'err');
+}
+async function execFile(path) {
+  const code = FS.readFile(path, { encoding: 'utf8' });
+  try {
+    await prepare(code, parent(path));
+    py.globals.set('_runpath', path);
+    await py.runPythonAsync('run_file(_runpath)');
+  } catch (e) { showError(e); }
+}
+async function run() {
+  if (running) return;
+  if (!current || !/\.py$/.test(current)) { out('Open eerst een .py-bestand om uit te voeren.', 'err'); return; }
+  await saveAll();
+  await runCommandFile(current);
+}
+async function runCommandFile(path) {
+  running = true; $('#btnRun').disabled = true; setStatus('bezig…');
+  out('$ python ' + path.replace(/^\/work\//, ''), 'cmd');
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now();
+  await execFile(path);
+  out('[klaar in ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s]', 'sys');
+  running = false; $('#btnRun').disabled = false; setStatus('klaar');
+  await syncAll(); renderTree();
+}
+
+/* ---------- shell ---------- */
+function help() {
+  out(
+`Commando's:
+  ls [map]          lijst bestanden        cd <map>       van map wisselen
+  pwd               huidige map            cat <bestand>  bestand tonen
+  mkdir <map>       map maken              touch <naam>   leeg bestand maken
+  rm [-r] <naam>    verwijderen            mv <van> <naar> hernoemen/verplaatsen
+  python <bestand>  script uitvoeren       clear          scherm wissen
+  pip install <pakket> [...]   bibliotheek installeren (pure Python of Pyodide-pakket)
+  pip install bestand.whl      eigen WebAssembly-wheel installeren (eerst uploaden met ⬆)
+  pip list          geladen bibliotheken   pip available   alle ingebouwde Pyodide-pakketten
+Alles wat hier niet bij staat wordt als Python uitgevoerd:
+  >>> import numpy as np     >>> 2 + 2
+Een blok (for/if/def) begint met een regel die op ':' eindigt en sluit je af met een lege regel.
+Vraagt je programma met input() om invoer? Typ je antwoord hier onderaan en druk op Enter (Ctrl+C = afbreken).
+Ongedaan maken: Ctrl+Z / Ctrl+Y in de editor, knop ⟲ voor bestandsacties (nieuw, hernoemen, verwijderen).
+Op je pc bewaren: "⬇ Bestand op pc", "📦 Zip", of koppel een echte map met "💻 Open map van deze pc".
+Voorgeïnstalleerd bij import: numpy, pandas, matplotlib, scipy, sympy, scikit-learn, pillow, ...`, 'sys');
+}
+async function shell(line) {
+  const [cmd, ...a] = line.trim().split(/\s+/);
+  if (!cmd) return;
+  try {
+    switch (cmd) {
+      case 'help': return help();
+      case 'clear': $('#out').innerHTML = ''; return;
+      case 'pwd': return out(cwd, '');
+      case 'ls': {
+        const p = resolve(a[0] || '.');
+        if (!exists(p)) return out('ls: ' + p + ': bestaat niet', 'err');
+        if (!isDir(p)) return out(base(p));
+        const n = FS.readdir(p).filter(x => x !== '.' && x !== '..').sort().map(x => isDir(join(p, x)) ? x + '/' : x);
+        return out(n.join('  ') || '(leeg)');
+      }
+      case 'cd': {
+        const p = resolve(a[0] || WORK);
+        if (!isDir(p)) return out('cd: ' + p + ': geen map', 'err');
+        cwd = p; sel = p; expanded.add(p); py.runPython('import os;os.chdir(' + JSON.stringify(cwd) + ')'); renderTree(); return;
+      }
+      case 'cat': {
+        const p = resolve(a[0] || ''); if (!exists(p) || isDir(p)) return out('cat: bestand niet gevonden', 'err');
+        return out(FS.readFile(p, { encoding: 'utf8' }));
+      }
+      case 'mkdir': FS.mkdir(resolve(a[0])); await syncAll(); renderTree(); return;
+      case 'touch': { const p = resolve(a[0]); if (!exists(p)) FS.writeFile(p, ''); await syncAll(); renderTree(); return; }
+      case 'rm': {
+        const rec = a[0] === '-r' || a[0] === '-rf'; const p = resolve(rec ? a[1] : a[0]);
+        if (!exists(p)) return out('rm: niet gevonden', 'err');
+        if (isDir(p) && !rec) return out('rm: dat is een map, gebruik rm -r', 'err');
+        await deletePath(p, true); out('(verwijderd, met de knop ⟲ kun je het terugzetten)', 'sys');
+        await syncAll(); renderTree(); return;
+      }
+      case 'mv': {
+        const from = resolve(a[0]), to = resolve(a[1]);
+        renamePath(from, to); pushUndo('verplaatst ' + base(from), async () => { renamePath(to, from); });
+        await syncAll(); renderTabs(); renderTree(); return;
+      }
+      case 'python': case 'python3': {
+        const p = resolve(a[0] || ''); if (!exists(p) || isDir(p)) return out('python: bestand niet gevonden', 'err');
+        return await runCommandFile(p);
+      }
+      case 'pip': case 'pip3': {
+        if (a[0] === 'list') return out(Object.keys(py.loadedPackages).sort().join('\n') || '(niets geladen)');
+        if (a[0] === 'available') {
+          let names = [];
+          try { const lf = py.lockfile || py._api.lockfile_packages; names = Object.keys(lf.packages || lf).sort(); } catch {}
+          return out(names.length ? names.length + ' ingebouwde pakketten in deze Pyodide-versie:\n' + names.join(', ') : 'Lijst niet beschikbaar in deze versie.');
+        }
+        if (a[0] === 'install' && a.length > 1) {
+          const names = a.slice(1).filter(x => !x.startsWith('-')).map(x => /\.whl$/i.test(x) ? 'emfs:' + resolve(x) : x);
+          out('Installeren: ' + names.join(', ') + ' …', 'sys');
+          try { await pipInstall(names); }
+          catch (e) {
+            out(String(e.message || e).split('\n').slice(-2).join('\n'), 'err');
+            return out('Tip: dit werkt alleen voor pure Python-pakketten, ingebouwde Pyodide-pakketten en pakketten met een WebAssembly-wheel (pyemscripten) op PyPI. Gewone Windows/Linux-wheels met C-code werken niet in de browser.', 'sys');
+          }
+          return out('✔ klaar', 'ok');
+        }
+        return out('Gebruik: pip install <pakket|bestand.whl>  /  pip list  /  pip available', 'err');
+      }
+    }
+  } catch (e) { return out(cmd + ': ' + (e.message || e), 'err'); }
+  await repl(line);
+}
+async function repl(src) {
+  try {
+    await py.loadPackagesFromImports(src);
+    await patchMpl(src);
+    const r = await py.runPythonAsync(src, { globals: replNs });
+    if (r !== undefined && r !== null) out(py.globals.get('repr')(r));
+  } catch (e) { showError(e); }
+}
+/* input() van Python: de prompt verschijnt onderaan in de shell */
+let inputResolver = null, inputPrompt = '';
+window.shellNote = t => out(t, 'sys');
+window.shellInput = prompt => new Promise(res => {
+  inputPrompt = prompt;
+  inputResolver = v => {
+    inputResolver = null;
+    $('#inrow').classList.remove('waiting'); $('#cmd').placeholder = 'typ een commando of Python-code…';
+    updatePs(); res(v);
+  };
+  $('#ps').textContent = prompt || '› ';
+  $('#cmd').placeholder = 'typ je antwoord en druk op Enter…';
+  $('#inrow').classList.add('waiting');
+  $('#out').scrollTop = $('#out').scrollHeight;
+  $('#cmd').focus();
+});
+$('#cmd').addEventListener('keydown', async e => {
+  const inp = e.target;
+  if (e.key === 'ArrowUp') { if (hi > 0) inp.value = hist[--hi]; e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { inp.value = hi < hist.length - 1 ? hist[++hi] : ''; hi = Math.min(hi + 1, hist.length); e.preventDefault(); }
+  else if (e.key === 'Enter' && inputResolver) {
+    const line = inp.value; inp.value = '';
+    out(inputPrompt + line, '');
+    inputResolver(line);
+  }
+  else if (inputResolver && e.ctrlKey && (e.key === 'c' || e.key === 'd')) {
+    e.preventDefault(); inp.value = '';
+    out(inputPrompt + (e.key === 'c' ? '^C' : '^D'), 'err');
+    inputResolver(e.key === 'c' ? '\u0000INT' : '\u0000EOF');
+  }
+  else if (e.key === 'Enter') {
+    if (running) return;
+    const line = inp.value; inp.value = '';
+    out($('#ps').textContent + ' ' + line, 'cmd');
+    if (line.trim()) { hist.push(line); hi = hist.length; }
+    if (buf !== null) {
+      if (line.trim() === '') { const s = buf.join('\n'); buf = null; updatePs(); await repl(s); }
+      else buf.push(line);
+    } else if (line.trimEnd().endsWith(':')) buf = [line];
+    else { running = true; await shell(line); running = false; }
+    updatePs(); inp.focus();
+  }
+});
+
+/* ---------- splitter ---------- */
+let drag = false;
+$('#split').onmousedown = e => { drag = true; e.preventDefault(); };
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  const r = $('#work').getBoundingClientRect();
+  const h = Math.min(Math.max(r.bottom - e.clientY, 90), r.height - 160);
+  $('#term').style.height = h + 'px'; cm.refresh();
+});
+window.addEventListener('mouseup', () => { drag = false; });
+window.addEventListener('beforeunload', e => { for (const d of docs.values()) if (!d.isClean()) { e.preventDefault(); e.returnValue = ''; break; } });
+
+/* ---------- start ---------- */
+const START_MAIN = `# Welkom! Klik op "Uitvoeren" (of druk Ctrl+Enter).
+naam = input("Hoe heet je? ")
+print(f"Hallo {naam}!")
+
+for i in range(1, 6):
+    print(i, "x 7 =", i * 7)
+`;
+const START_PLOT = `# Voorbeeld met bibliotheken (numpy + matplotlib)
+import numpy as np
+import matplotlib.pyplot as plt
+
+x = np.linspace(0, 2 * np.pi, 200)
+plt.plot(x, np.sin(x), label="sin")
+plt.plot(x, np.cos(x), label="cos")
+plt.legend()
+plt.title("Sinus en cosinus")
+plt.show()
+`;
+(async () => {
+  try {
+    await window.pyodideScript;
+    py = await loadPyodide({ indexURL: window.PYODIDE_BASE });
+    FS = py.FS;
+    py.setStdout({ batched: s => out(s) });
+    py.setStderr({ batched: s => out(s, 'err') });
+    py.runPython(SETUP);
+    replNs = py.globals.get('dict')();
+    FS.mkdir(WORK); FS.mount(FS.filesystems.IDBFS, {}, WORK);
+    await new Promise(r => FS.syncfs(true, () => r()));
+    const empty = FS.readdir(WORK).filter(n => n !== '.' && n !== '..').length === 0;
+    if (empty) { FS.writeFile(WORK + '/main.py', START_MAIN); FS.writeFile(WORK + '/grafiek.py', START_PLOT); await persistWork(); }
+    FS.chdir(WORK); py.runPython('import os;os.chdir("/work")');
+    renderTree(); updatePs();
+    if (exists(WORK + '/main.py')) openFile(WORK + '/main.py');
+    out('Python ' + py.runPython('import sys;sys.version.split()[0]') + ' (Pyodide ' + window.PYODIDE_V + ') klaar. Typ "help" voor de commando\'s.', 'sys');
+    setStatus('klaar');
+    $('#loading').remove();
+  } catch (e) {
+    $('#loading').innerHTML = '<div style="color:#ff6b6b;max-width:480px;text-align:center">Python kon niet geladen worden: ' + e.message + '<br><br>Controleer de internetverbinding (cdn.jsdelivr.net moet bereikbaar zijn).</div>';
+  }
+})();
+
+/* Licht/donker thema */
+(function(){
+  const toggle=document.getElementById('themeToggle');
+  if(!toggle)return;
+  const apply=dark=>{
+    document.body.classList.toggle('light-theme',!dark);
+    toggle.textContent=dark?'☀️':'🌙';
+    toggle.title=dark?'Wissel naar licht thema':'Wissel naar donker thema';
+    try{localStorage.setItem('pythonKlaslokaalTheme',dark?'dark':'light')}catch(e){}
+  };
+  toggle.addEventListener('click',()=>apply(document.body.classList.contains('light-theme')));
+  let dark=true;
+  try{dark=localStorage.getItem('pythonKlaslokaalTheme')!=='light'}catch(e){}
+  apply(dark);
+})();
+</script>
+</body>
+</html>

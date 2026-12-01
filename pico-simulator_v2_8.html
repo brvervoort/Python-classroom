@@ -1,0 +1,2757 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pico Klaslokaal + Grove Shield Simulator v8.9</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<style>
+  :root{--bg:#1e1f22;--panel:#25272b;--panel2:#2b2d31;--line:#3a3d42;--text:#d7d9dc;--dim:#8b9097;--acc:#4f9cf7;--ok:#5fd38d;--err:#ff6b6b;--warn:#f0b35a;--pico:#c51a4a;--pcb:#0d4d8c;--pcb2:#093868}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:15px;margin:0 6px 0 0;font-weight:700;white-space:nowrap}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+  button:hover:not(:disabled){border-color:var(--acc)}
+  button:disabled{opacity:.45;cursor:default}
+  button.run{background:#2e7d4f;border-color:#2e7d4f;color:#fff;font-weight:600}
+  button.run:hover:not(:disabled){background:#38985f}
+  button.stop{background:#8a2d2d;border-color:#8a2d2d;color:#fff}
+  button.conn{background:var(--pico);border-color:var(--pico);color:#fff;font-weight:600}
+  button.conn.on{background:#2e7d4f;border-color:#2e7d4f}
+  button.toggle-on{background:#283c56;border-color:var(--acc);color:#fff}
+  .mode-pill{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+  .mode-pill button{border:none;background:none;padding:3px 8px;border-radius:5px;font-size:12px;color:var(--dim)}
+  .mode-pill button.active{background:var(--acc);color:#fff;font-weight:600}
+  .mode-pill button.active.usb{background:var(--pico)}
+  .hdr-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  .hdr-group-main{display:inline-flex;align-items:center;gap:6px}
+  .hdr-group-main button{min-width:108px;text-align:center;justify-content:center}
+  button.conn.dimmed{opacity:.42;background:var(--panel2);border-color:var(--line);color:var(--dim);font-weight:400}
+  button.conn.dimmed:hover:not(:disabled){opacity:.85;color:var(--text);border-color:var(--acc)}
+  #hdrRight{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+  #status{color:var(--dim);font-size:12px;white-space:nowrap}
+  #main{flex:1;display:flex;min-height:0;overflow:hidden}
+
+  /* Zijbalk Bestanden */
+  aside{width:230px;min-width:150px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .sh{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;color:var(--dim);font-size:11px;letter-spacing:.06em;border-bottom:1px solid var(--line)}
+  .sh .btns{display:flex;gap:2px}
+  .sh .btns button{background:none;border:none;padding:2px 4px;font-size:13px;color:var(--text)}
+  .sh .btns button:hover{background:var(--panel2)}
+  .copyrow{display:flex;gap:4px;padding:5px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .copyrow button{flex:1;font-size:11px;padding:3px 5px}
+  #tree{flex:1;overflow:auto;padding:4px 0;user-select:none}
+  .row{padding:3px 8px;white-space:nowrap;cursor:pointer;font-size:13px}
+  .row:hover{background:var(--panel2)}
+  .row.sel{background:#2f3b4f}
+  .row.cur{color:var(--acc)}
+  .row.errrow{color:var(--err);cursor:default}
+  .row .tw{display:inline-block;width:14px;color:var(--dim)}
+  .root{font-weight:600;color:var(--dim);font-size:12px}
+  .root.pico{color:#ff7a9e}
+
+  /* Editor + Shell */
+  #work{flex:1;display:flex;flex-direction:column;min-width:240px}
+  #tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;min-height:33px}
+  .tab{display:flex;align-items:center;gap:6px;padding:6px 11px;border-right:1px solid var(--line);cursor:pointer;color:var(--dim);white-space:nowrap;font-size:13px}
+  .tab.on{background:#212121;color:var(--text);box-shadow:inset 0 -2px var(--acc)}
+  .tab .x{opacity:.6;padding:0 3px;border-radius:3px}
+  .tab .x:hover{background:var(--line);opacity:1}
+  .tab .dot{color:var(--warn)}
+  .tab .badge{font-size:10px;background:var(--pico);color:#fff;border-radius:3px;padding:0 4px}
+  .tab .badge.lib{background:#38598b}
+  #editorWrap{flex:1;min-height:80px;position:relative}
+  .CodeMirror{position:absolute;inset:0;height:auto;font:13.5px/1.5 "Cascadia Code",Consolas,Menlo,monospace}
+  #split{height:6px;background:var(--line);cursor:row-resize}
+  #split:hover{background:var(--acc)}
+  #term{height:210px;display:flex;flex-direction:column;background:#161719;min-height:70px}
+  #termbar{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;background:var(--panel);color:var(--dim);font-size:11px;letter-spacing:.06em}
+  #termbar button{padding:1px 8px;font-size:11px}
+  #out{flex:1;overflow:auto;padding:7px 12px;font:12.5px/1.45 "Cascadia Code",Consolas,Menlo,monospace}
+  .l{white-space:pre-wrap;word-break:break-word;min-height:0}
+  .l.err{color:var(--err)} .l.sys{color:var(--dim)} .l.cmd{color:var(--acc)} .l.ok{color:var(--ok)}
+  #inrow{display:flex;align-items:center;gap:8px;padding:5px 12px;border-top:1px solid var(--line);font:12.5px "Cascadia Code",Consolas,Menlo,monospace}
+  #ps{color:var(--ok);white-space:pre}
+  #cmd{flex:1;background:none;border:none;outline:none;color:var(--text);font:inherit}
+
+  /* Verticale splitter & Simulatiepaneel */
+  #vsplit{width:6px;background:var(--line);cursor:col-resize}
+  #vsplit:hover{background:var(--acc)}
+  #simPane{width:510px;min-width:340px;max-width:68vw;background:#1b1d20;border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  #simPane.hidden{display:none}
+  #vsplit.hidden{display:none}
+  #simHead{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #simHead .title{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+  #simScroll{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+
+  /* Klik-op-poort instructiebalk */
+  #wireBanner{background:#232c3d;border:1px solid #3c547a;border-radius:8px;padding:7px 10px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #wireBanner.port-mode{background:#1d352a;border-color:#3a7d5c}
+  #wireBanner.comp-mode{background:#25324a;border-color:var(--acc)}
+  #wireBanner strong{color:#fff}
+
+  /* Grove Shield PCB kaart */
+  .pcb-wrap{background:#141618;border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center}
+  .pcb-wrap svg{width:100%;max-width:475px;height:auto;display:block;user-select:none}
+  .grove-port{cursor:pointer;transition:transform .12s ease}
+  .grove-port:hover .port-housing{stroke:#ffffff;stroke-width:2}
+  .grove-port.selected .port-housing{stroke:#5fd38d;stroke-width:2.6;filter:drop-shadow(0 0 6px rgba(95,211,141,.75))}
+  .grove-port.compat .port-housing{stroke:#4f9cf7;stroke-width:2.4;filter:drop-shadow(0 0 6px rgba(79,156,247,.75))}
+  .grove-port.incompat .port-housing{stroke:#f0b35a;stroke-width:1.6;opacity:.65}
+  .grove-port.connected .port-housing{stroke:#8dd3ff;stroke-width:1.8}
+
+  /* Componentenlijst */
+  .comp-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .comp-toolbar h2{margin:0;font-size:12px;letter-spacing:.05em;color:var(--dim);text-transform:uppercase}
+  .comp-toolbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .comp-toolbar-right button{font-size:11.5px;padding:2px 7px}
+  .comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .comp-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,background .15s}
+  .comp-card.wired{border-color:#3c587a}
+  .comp-card.warn-port{border-color:var(--warn);background:#2d261d}
+  .comp-card.pick-target{border-color:var(--ok);box-shadow:0 0 0 1px rgba(95,211,141,.35)}
+  .comp-card.active-comp{border-color:var(--acc);box-shadow:0 0 0 1px rgba(79,156,247,.4)}
+  .comp-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .comp-name{font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:5px}
+  .port-badge{font-size:11px;padding:2px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line);color:var(--dim);cursor:pointer}
+  .port-badge.on{background:#1e3652;border-color:#4f9cf7;color:#bfe0ff;font-weight:600}
+  .port-badge.bad{background:#472c18;border-color:var(--warn);color:#ffd28c}
+  .comp-actions{display:flex;gap:4px;flex-wrap:wrap}
+  .comp-actions button{font-size:11px;padding:2px 6px}
+  .comp-actions button.assign-here{background:#265e41;border-color:#3b8f63;color:#fff;font-weight:600}
+  .comp-vis{background:#181a1d;border:1px solid #2f3237;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;min-height:46px;justify-content:center}
+  .comp-warn-msg{font-size:11px;color:var(--warn);line-height:1.3}
+  .empty-wired{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:12px;text-align:center;color:var(--dim);font-size:12.5px}
+
+  /* Specifieke component-visuals */
+  .led-bulb{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.25);transition:background .08s,box-shadow .08s;margin:0 auto}
+  .grove-btn-cap{width:46px;height:28px;border-radius:6px;background:#3a3f47;border:2px solid #59606b;color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+  .grove-btn-cap:active,.grove-btn-cap.pressed{background:#e05252;border-color:#ff8a8a;transform:translateY(1px)}
+  .grove-btn-cap.b2:active,.grove-btn-cap.b2.pressed{background:#4f9cf7;border-color:#9cc8ff}
+  .slider-row{display:flex;align-items:center;gap:6px;font-size:11.5px}
+  .slider-row input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
+  .slider-row .val{min-width:54px;text-align:right;font-family:Consolas,monospace;color:#bfe0ff}
+  .lcd-screen{font-family:"Cascadia Code",Consolas,monospace;font-size:12.5px;line-height:1.25;letter-spacing:.08em;padding:5px 7px;border-radius:4px;border:2px solid #2c3540;background:rgb(140,210,255);color:#0b192c;font-weight:700;white-space:pre;overflow:hidden;box-shadow:inset 0 1px 4px rgba(0,0,0,.35)}
+  .relay-box{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px}
+  .relay-ind{padding:2px 7px;border-radius:4px;font-weight:700;background:#2a2e35;color:var(--dim)}
+  .relay-ind.closed{background:#24593c;color:#8ff5bc}
+  .buzzer-ind{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px}
+  @keyframes buzzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  .buzzing{animation:buzzShake .1s infinite;color:var(--warn);font-weight:700}
+
+  /* Modals */
+  .back{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+  .back.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column}
+  .modal header{border-radius:10px 10px 0 0}
+  .mbody{overflow:auto;padding:6px 20px 18px}
+  .mbody h3{margin:16px 0 6px;font-size:14px;color:var(--acc)}
+  .mbody ul{margin:0;padding-left:20px}
+  .mbody li{margin:4px 0}
+  .mbody code,.mbody kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px Consolas,Menlo,monospace}
+  .mbody a{color:var(--acc)}
+  .yes{color:var(--ok)} .no{color:var(--err)} .mid{color:var(--warn)}
+  .mbody input[type=text]{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit;width:100%;max-width:420px}
+  .liblist{display:flex;flex-direction:column;gap:3px;margin:6px 0}
+  .libitem{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .chips button{font-size:12px;padding:2px 7px;border-radius:12px}
+  .muted{color:var(--dim);font-size:12px}
+  @media (max-width:960px){
+    aside{width:170px}
+    #simPane{width:410px;min-width:290px}
+  }
+
+  /* Licht/donker thema */
+  body.light-theme{
+    --bg:#f2f4f7;--panel:#ffffff;--panel2:#e9edf2;--line:#c8d0d9;
+    --text:#1f2933;--dim:#57626d;
+    --row-hover:#e6ebf1;--row-sel:#d7e4f5;
+    --err:#c62828;--warn:#a15c00;--ok:#1b7f4b;
+  }
+  body.light-theme .row:hover{background:var(--row-hover)}
+  body.light-theme .row.sel{background:var(--row-sel)}
+  body.light-theme .row.errrow{color:var(--err)}
+  body.light-theme .tab.on{background:#ffffff;color:var(--text)}
+  body.light-theme .tab{color:var(--dim)}
+  body.light-theme .tab .badge.lib{background:#dbe7f5;color:#1d3f68}
+  body.light-theme .mode-pill{background:#e9edf2}
+  body.light-theme .mode-pill button{color:var(--dim)}
+  body.light-theme .mode-pill button.active{color:#fff}
+  body.light-theme button.toggle-on{background:#dbe7f5;border-color:var(--acc);color:#173a5e}
+
+  /* Editor in licht thema */
+  body.light-theme .CodeMirror{background:#ffffff;color:#1f2933}
+  body.light-theme .CodeMirror-gutters{background:#f4f6f8;border-right:1px solid var(--line)}
+  body.light-theme .CodeMirror-linenumber{color:#7a848e}
+  body.light-theme .CodeMirror-cursor{border-left:2px solid #1f2933}
+  body.light-theme .CodeMirror-selected{background:#cfe0f7 !important}
+  body.light-theme .CodeMirror-activeline-background{background:#f2f6fa}
+  body.light-theme .cm-keyword{color:#8a2be2}
+  body.light-theme .cm-def{color:#0b5394}
+  body.light-theme .cm-variable{color:#1f2933}
+  body.light-theme .cm-variable-2{color:#0b5394}
+  body.light-theme .cm-variable-3{color:#0b7285}
+  body.light-theme .cm-property{color:#1f2933}
+  body.light-theme .cm-operator{color:#4a5560}
+  body.light-theme .cm-comment{color:#6b7280}
+  body.light-theme .cm-string{color:#0a7d33}
+  body.light-theme .cm-string-2{color:#0a7d33}
+  body.light-theme .cm-number{color:#a35200}
+  body.light-theme .cm-atom{color:#a35200}
+  body.light-theme .cm-builtin{color:#7c3aed}
+  body.light-theme .cm-tag{color:#c62828}
+  body.light-theme .cm-attribute{color:#8a5a00}
+  body.light-theme .cm-bracket{color:#4a5560}
+  body.light-theme .cm-matchingbracket{color:#0b5394 !important;background:#d7e4f5 !important}
+  body.light-theme .CodeMirror-matchingbracket{color:#0b5394 !important;background:#d7e4f5 !important}
+
+  /* Shell / uitvoer in licht thema */
+  body.light-theme #term{background:#ffffff}
+  body.light-theme #termbar{background:#f4f6f8;color:var(--dim)}
+  body.light-theme #termbar button{background:#e9edf2;color:var(--text);border-color:var(--line)}
+  body.light-theme #out{background:#ffffff;color:#1f2933}
+  body.light-theme .l{color:#1f2933}
+  body.light-theme .l.err{color:var(--err)}
+  body.light-theme .l.sys{color:var(--dim)}
+  body.light-theme .l.cmd{color:#0b5394}
+  body.light-theme .l.ok{color:var(--ok)}
+  body.light-theme #inrow{background:#ffffff;border-top:1px solid var(--line)}
+  body.light-theme #ps{color:var(--ok)}
+  body.light-theme #cmd{color:#1f2933}
+
+  /* Simulatiepaneel en componenten */
+  body.light-theme #simPane{background:#f7f9fb}
+  body.light-theme #simHead{background:#ffffff}
+  body.light-theme #wireBanner{background:#e7eef8;border-color:#9db8d8;color:#1f2933}
+  body.light-theme #wireBanner.port-mode{background:#e3f2e9;border-color:#77b391;color:#1f2933}
+  body.light-theme #wireBanner.comp-mode{background:#e7eef8;border-color:var(--acc);color:#1f2933}
+  body.light-theme #wireBanner strong{color:#1f2933}
+  body.light-theme .pcb-wrap{background:#ffffff}
+  body.light-theme .comp-card{background:#ffffff;color:var(--text)}
+  body.light-theme .comp-card.wired{border-color:#8fb0d8}
+  body.light-theme .comp-card.warn-port{background:#fff4e0;border-color:var(--warn)}
+  body.light-theme .comp-card.pick-target{border-color:var(--ok)}
+  body.light-theme .comp-card.active-comp{border-color:var(--acc)}
+  body.light-theme .port-badge{background:#e9edf2;color:var(--dim)}
+  body.light-theme .port-badge.on{background:#d7e4f5;border-color:var(--acc);color:#173a5e}
+  body.light-theme .port-badge.bad{background:#fde8d0;border-color:var(--warn);color:#7a4300}
+  body.light-theme .comp-actions button.assign-here{background:#1b7f4b;border-color:#1b7f4b;color:#fff}
+  body.light-theme .comp-vis{background:#f4f6f8;border-color:#d3dae1;color:var(--text)}
+  body.light-theme .grove-btn-cap{background:#dfe4ea;border-color:#aab4bf;color:#1f2933}
+  body.light-theme .grove-btn-cap.b2{background:#dfe4ea;border-color:#aab4bf;color:#1f2933}
+  body.light-theme .grove-btn-cap:active,
+  body.light-theme .grove-btn-cap.pressed{background:#e05252;border-color:#c53f3f;color:#fff}
+  body.light-theme .grove-btn-cap.b2:active,
+  body.light-theme .grove-btn-cap.b2.pressed{background:#4f9cf7;border-color:#2f7fd8;color:#fff}
+  body.light-theme .relay-ind{background:#e9edf2;color:var(--dim)}
+  body.light-theme .relay-ind.closed{background:#d8efe2;color:#12603a}
+  body.light-theme .slider-row .val{color:#173a5e}
+  body.light-theme .lcd-screen{background:rgb(140,210,255);color:#0b192c;border-color:#7fa8bd}
+  body.light-theme ::selection{background:#b8d4f5;color:#1f2933}
+
+  #themeToggle{font-size:15px;line-height:1;padding:4px 8px}
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🍓 Pico Klaslokaal</h1>
+    <div class="mode-pill" title="Kies of Uitvoeren/Stop naar de Simulator of naar de fysieke USB-Pico gaat">
+      <button id="modeSim" class="active">🧪 Simulator</button>
+      <button id="modeUsb" class="usb">🔌 USB-Pico</button>
+    </div>
+    <div class="hdr-group-main">
+      <button class="conn dimmed" id="btnConn" title="Fysieke Pico koppelen via USB (Shift+klik: alle seriële poorten)">🔌 Verbinden</button>
+      <button class="run" id="btnRun" title="Ctrl+Enter: voert de code uit op het gekozen doel (Simulator of USB-Pico)">▶ Uitvoeren</button>
+      <button class="stop" id="btnStop" title="Ctrl+C: programma stoppen" disabled>■ Stop</button>
+      <button id="btnReset" title="Herstart">↻ Herstart</button>
+    </div>
+    <span class="hdr-sep" aria-hidden="true"></span>
+    <button id="btnSave" title="Ctrl+S: bewaart het actieve bestand in de browser">💾 Opslaan</button>
+    <button id="btnDownloadPy" title="Download het actieve Python-bestand (.py) naar je computer">⬇ Download</button>
+    <button id="btnMain" title="Zet de code als /main.py op de fysieke Pico" disabled>📌 Als main.py</button>
+    <button id="btnPc" title="Een echte map op deze computer koppelen">💻 pc-map</button>
+    <div id="hdrRight">
+      <button id="themeToggle" title="Wissel tussen donker en licht">☀️</button>
+      <span id="status">simulator gereed</span>
+      <button id="btnInfo">ℹ Info</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <aside>
+      <div class="sh"><span>BESTANDEN</span>
+        <span class="btns">
+          <button id="bNewFile" title="Nieuw bestand">📄</button>
+          <button id="bNewDir" title="Nieuwe map">📁</button>
+          <button id="bRename" title="Hernoemen">✎</button>
+          <button id="bDel" title="Verwijderen">🗑</button>
+          <button id="bUndoF" title="Laatste bestandsactie ongedaan maken">⟲</button>
+          <button id="bUp" title="Bestand uploaden">⬆</button>
+          <button id="bRef" title="Vernieuwen">↻</button>
+        </span>
+      </div>
+      <div class="copyrow">
+        <button id="bToPico" title="Kopieer geselecteerd bestand naar USB-Pico" disabled>⬆ Naar Pico</button>
+        <button id="bFromPico" title="Kopieer van USB-Pico naar Mijn project" disabled>⬇ Van Pico</button>
+        <button id="bLibsToPico" title="Kopieer alle voorgeïnstalleerde Grove-bibliotheken naar /lib op de USB-Pico" disabled>📦 Libs → Pico</button>
+      </div>
+      <div id="tree"></div>
+      <input type="file" id="upload" multiple hidden>
+    </aside>
+
+    <section id="work">
+      <div id="tabs"></div>
+      <div id="editorWrap"><textarea id="code"></textarea></div>
+      <div id="split"></div>
+      <div id="term">
+        <div id="termbar"><span>SHELL / RUN-UITVOER</span><span><button id="bHelp">help</button> <button id="bClear">wissen</button></span></div>
+        <div id="out"></div>
+        <div id="inrow"><span id="ps">&gt;&gt;&gt; </span><input id="cmd" autocomplete="off" spellcheck="false" placeholder="typ Python-code om te testen in run-modus of druk op ▶ Uitvoeren…"></div>
+      </div>
+    </section>
+
+    <div id="vsplit"></div>
+
+    <section id="simPane">
+      <div id="simHead">
+        <span class="title">🔌 Grove Shield Simulator</span>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+          <button id="btnMute" title="Geluid van de zoemer en het relais aan/uit">🔊</button>
+          <button id="btnResetWiring" title="Alle kabels loskoppelen">🔌 Wis kabels</button>
+        </div>
+      </div>
+
+      <div id="simScroll">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button id="btnSaveCfg" style="flex:1" title="Sla de hardware-configuratie (en optioneel Python-code) op in een apart bestand">💾 Configuratie opslaan</button>
+          <button id="btnLoadCfg" style="flex:1" title="Laad een opgeslagen configuratie- of projectbestand terug in">📂 Configuratie laden</button>
+          <button id="btnSimLibs" title="Bibliotheken beheren (/lib)">📚 Bibliotheken</button>
+          <input type="file" id="cfgUpload" accept=".json,application/json" hidden>
+        </div>
+        <div id="wireBanner">
+          <span>👆 <b>Klik op een Grove-poort</b> op het bord (of op een component) om een kabel aan te sluiten.</span>
+        </div>
+
+        <!-- Seeed Grove Shield for Pi Pico v1.0 PCB -->
+        <div class="pcb-wrap">
+          <svg id="shieldSvg" viewBox="0 0 500 355" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pcbBlue" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#115aa3"/>
+                <stop offset="100%" stop-color="#09386b"/>
+              </linearGradient>
+              <linearGradient id="picoGreen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#147a43"/>
+                <stop offset="100%" stop-color="#0b4f2b"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Shield PCB basis -->
+            <rect x="8" y="8" width="484" height="339" rx="14" fill="url(#pcbBlue)" stroke="#2b7bc9" stroke-width="2"/>
+            <!-- Montagegaten -->
+            <g fill="#1b1d20" stroke="#d4af37" stroke-width="2.5">
+              <circle cx="24" cy="24" r="6.5"/>
+              <circle cx="476" cy="24" r="6.5"/>
+              <circle cx="24" cy="331" r="6.5"/>
+              <circle cx="476" cy="331" r="6.5"/>
+            </g>
+
+            <!-- Silkscreen titel -->
+            <text x="250" y="25" text-anchor="middle" fill="#e8f3ff" font-family="Consolas,monospace" font-size="11.5" font-weight="700" letter-spacing="1">GROVE SHIELD FOR PI PICO v1.0</text>
+
+            <!-- Shield Power LED linksboven -->
+            <circle cx="152" cy="41" r="4" fill="#5fd38d" stroke="#062342" stroke-width="1"/>
+            <text x="132" y="44" text-anchor="end" fill="#b8dafc" font-family="Consolas,monospace" font-size="9">PWR</text>
+
+            <!-- SPI0 2x3 male header linksboven (zoals op fysiek Grove Shield) -->
+            <g transform="translate(18,34)">
+              <rect x="0" y="0" width="38" height="24" rx="2.5" fill="#181a1c" stroke="#64748b" stroke-width="1"/>
+              <circle cx="10" cy="7" r="2" fill="#d4af37"/><circle cx="19" cy="7" r="2" fill="#d4af37"/><circle cx="28" cy="7" r="2" fill="#d4af37"/>
+              <circle cx="10" cy="17" r="2" fill="#d4af37"/><circle cx="19" cy="17" r="2" fill="#d4af37"/><circle cx="28" cy="17" r="2" fill="#d4af37"/>
+              <text x="44" y="10" fill="#ffffff" font-family="Consolas,monospace" font-size="9.5" font-weight="700">SPI0</text>
+              <text x="44" y="21" fill="#9bc7f5" font-family="Consolas,monospace" font-size="7.5">GP2..5</text>
+            </g>
+
+            <!-- Power schakelaar 3V3 / 5V rechtsboven (zoals op fysiek Grove Shield) -->
+            <g transform="translate(424,34)">
+              <rect x="0" y="0" width="58" height="20" rx="3" fill="#07274a" stroke="#6aa6e0" stroke-width="1"/>
+              <rect x="3" y="3" width="24" height="14" rx="2" fill="#d9e6f2"/>
+              <text x="15" y="13" text-anchor="middle" fill="#07274a" font-family="Consolas,monospace" font-size="8.5" font-weight="700">3V3</text>
+              <text x="42" y="13" text-anchor="middle" fill="#9bc5ed" font-family="Consolas,monospace" font-size="8.5">5V</text>
+            </g>
+
+            <!-- Centrale Raspberry Pi Pico module -->
+            <g transform="translate(175,54)">
+              <!-- Zwarte female headers links & rechts -->
+              <rect x="-5" y="18" width="9" height="252" rx="2" fill="#181a1c" stroke="#444"/>
+              <rect x="146" y="18" width="9" height="252" rx="2" fill="#181a1c" stroke="#444"/>
+              <!-- Pico groene PCB -->
+              <rect x="2" y="8" width="146" height="270" rx="5" fill="url(#picoGreen)" stroke="#38b873" stroke-width="1.5"/>
+              <!-- Micro USB connector -->
+              <rect x="52" y="0" width="46" height="18" rx="2" fill="#cfd6de" stroke="#6c757d" stroke-width="1.2"/>
+              <rect x="58" y="3" width="34" height="8" fill="#8b949e"/>
+              <!-- BOOTSEL knop -->
+              <rect x="36" y="36" width="24" height="18" rx="3" fill="#dce2e8" stroke="#555"/>
+              <circle cx="48" cy="45" r="5" fill="#f5f7fa" stroke="#888"/>
+              <text x="48" y="64" text-anchor="middle" fill="#d4f7e2" font-family="Consolas,monospace" font-size="7.5">BOOTSEL</text>
+              <!-- Onboard LED (GP25) -->
+              <rect x="24" y="37" width="8" height="12" rx="1.5" fill="#1d3b2b" stroke="#68b58b"/>
+              <circle id="picoOnboardLed" cx="28" cy="43" r="3.5" fill="#29523b"/>
+              <text x="28" y="64" text-anchor="middle" fill="#d4f7e2" font-family="Consolas,monospace" font-size="7">LED</text>
+              <!-- RP2040 Chip -->
+              <rect x="49" y="114" width="52" height="52" rx="3" fill="#1f2326" stroke="#555" stroke-width="1.2"/>
+              <text x="75" y="137" text-anchor="middle" fill="#cfd6de" font-family="Consolas,monospace" font-size="8.5" font-weight="700">RP2040</text>
+              <text x="75" y="149" text-anchor="middle" fill="#8b949e" font-family="Consolas,monospace" font-size="7">Pi Pico</text>
+              <!-- Volledige 40-pin labels links (pin 1-20) en rechts (pin 40-21) op de Raspberry Pi Pico -->
+              <g fill="#d9f7e6" font-family="Consolas,monospace" font-size="6.4">
+                <text x="8" y="75">GP0</text><text x="8" y="85">GP1</text><text x="8" y="95">GND</text>
+                <text x="8" y="105">GP2</text><text x="8" y="115">GP3</text><text x="8" y="125">GP4</text>
+                <text x="8" y="135">GP5</text><text x="8" y="145">GND</text><text x="8" y="155">GP6</text>
+                <text x="8" y="165">GP7</text><text x="8" y="175">GP8</text><text x="8" y="185">GP9</text>
+                <text x="8" y="195">GND</text><text x="8" y="205">GP10</text><text x="8" y="215">GP11</text>
+                <text x="8" y="225">GP12</text><text x="8" y="235">GP13</text><text x="8" y="245">GND</text>
+                <text x="8" y="255">GP14</text><text x="8" y="265">GP15</text>
+
+                <text x="142" y="75" text-anchor="end">VBUS</text><text x="142" y="85" text-anchor="end">VSYS</text><text x="142" y="95" text-anchor="end">GND</text>
+                <text x="142" y="105" text-anchor="end">3V3_EN</text><text x="142" y="115" text-anchor="end">3V3</text><text x="142" y="125" text-anchor="end">ADC_VREF</text>
+                <text x="142" y="135" text-anchor="end">GP28/A2</text><text x="142" y="145" text-anchor="end">GND</text><text x="142" y="155" text-anchor="end">GP27/A1</text>
+                <text x="142" y="165" text-anchor="end">GP26/A0</text><text x="142" y="175" text-anchor="end">RUN</text><text x="142" y="185" text-anchor="end">GP22</text>
+                <text x="142" y="195" text-anchor="end">GND</text><text x="142" y="205" text-anchor="end">GP21</text><text x="142" y="215" text-anchor="end">GP20</text>
+                <text x="142" y="225" text-anchor="end">GP19</text><text x="142" y="235" text-anchor="end">GP18</text><text x="142" y="245" text-anchor="end">GND</text>
+                <text x="142" y="255" text-anchor="end">GP17</text><text x="142" y="265" text-anchor="end">GP16</text>
+              </g>
+              <!-- SWD Debug pins onderaan -->
+              <circle cx="65" cy="268" r="2.2" fill="#d4af37"/>
+              <circle cx="75" cy="268" r="2.2" fill="#d4af37"/>
+              <circle cx="85" cy="268" r="2.2" fill="#d4af37"/>
+            </g>
+
+            <!-- Container voor de 10 klikbare Grove-poorten (gevuld via JS) -->
+            <g id="pcbPortsLayer"></g>
+          </svg>
+        </div>
+
+        <div style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px">
+          <div class="slider-row">
+            <span>🌡️ Pico ADC(4)</span>
+            <input type="range" id="slCoreTemp" min="-10" max="60" step="0.5" value="22">
+            <span class="val" id="valCoreTemp">22.0°C</span>
+          </div>
+        </div>
+
+        <div class="comp-toolbar">
+          <h2 id="compTitle">Aangesloten componenten</h2>
+          <div class="comp-toolbar-right">
+            <span class="muted" id="wiredCountLabel">0 aangesloten</span>
+            <button id="btnToggleUnwired" class="toggle-on" title="Niet-aangesloten onderdelen verbergen of tonen">👁 Alleen aangesloten</button>
+          </div>
+        </div>
+
+        <div class="comp-grid" id="compGrid"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Info Modal -->
+<div class="back" id="infoBack">
+  <div class="modal" role="dialog" aria-label="Info">
+    <header><h1>ℹ Pico Klaslokaal &amp; Grove Shield Simulator</h1><button id="infoClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody">
+      <h3>Hoe sluit je een component aan in de simulator?</h3>
+      <ul>
+        <li>Niet-aangesloten componenten zijn standaard verborgen zodat je werkruimte overzichtelijk blijft. Gebruik <b>👁 Alleen aangesloten</b> om alle onderdelen te tonen of een nieuw onderdeel aan te sluiten.</li>
+        <li><b>Klik op een Grove-poort op het shield</b> (bijv. <code>D16</code>, <code>A0</code> of <code>I2C0</code>) en kies daarna een component met <b>📌 Hierheen</b>, <i>of</i> klik eerst op <b>🔌 Koppel</b> bij een component en klik daarna op de juiste poort op het bord.</li>
+        <li>Met <b>💾 Config opslaan</b> en <b>📂 Config laden</b> bewaar je standaard enkel de hardware-opstelling (kabels + sensorwaarden) of optioneel het volledige project (inclusief Python-bestanden) in een apart <code>.json</code>-bestand. Met <b>⬇ .py</b> download je het actieve Python-bestand afzonderlijk.</li>
+        <li><b>Poorttypes op het Seeed Grove Shield:</b>
+          <ul>
+            <li><b>Digitale poorten (<code>D16</code>, <code>D18</code>, <code>D20</code>):</b> voor LED's, drukknop (<code>GP16</code>/<code>18</code>/<code>20</code>), dubbele drukknop (beide pinnen van de poort), zoemer en relais.</li>
+            <li><b>Analoge poorten (<code>A0</code> = GP26, <code>A1</code> = GP27, <code>A2</code> = GP28):</b> voor de potentiometer (<code>ADC(26)</code>, <code>ADC(27)</code>, <code>ADC(28)</code>).</li>
+            <li><b>I2C-poorten (<code>I2C0</code> = GP8 SDA / GP9 SCL, <code>I2C1</code> = GP6 SDA / GP7 SCL):</b> voor meerdere I2C-sensoren en het I2C LCD-scherm tegelijk (<code>0x38</code> DHT20, <code>0x76</code> BME280, <code>0x77</code> BMP280, <code>0x3E</code> + <code>0x62</code> LCD1602 RGB).</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3>Geïntegreerde bibliotheken (/lib)</h3>
+      <ul>
+        <li>Alle klaslokaal-bibliotheken staan klaar in <code>/lib</code>: <code>BME280.py</code>, <code>BMP280.py</code>, <code>dht11.py</code>, <code>dht20.py</code>, <code>dht20 (aangepast).py</code>, <code>lcd1602.py</code>, <code>pico_netwerk_time.py</code>, <code>pico_network.py</code>, <code>scd30.py</code> en <code>sgp30.py</code>.</li>
+        <li>Met <b>📦 Libs → Pico</b> kopieer je ze in één klik ook naar je fysieke USB-Pico.</li>
+      </ul>
+
+      <h3>Browser &amp; USB-status</h3>
+      <ul id="infoBrowser"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- Configuratie Opslaan Modal -->
+<div class="back" id="cfgSaveBack">
+  <div class="modal" role="dialog" aria-label="Configuratie opslaan" style="max-width:480px">
+    <header><h1>💾 Configuratie opslaan</h1><button id="cfgSaveClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody">
+      <h3>Wat wil je opslaan?</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:var(--bg);border:1px solid var(--line);padding:8px 10px;border-radius:6px">
+          <input type="radio" name="cfgMode" value="hw" checked style="margin-top:3px">
+          <span>
+            <b>Alleen hardware-configuratie</b> <span class="muted">(aanbevolen)</span><br>
+            <span class="muted">Bewaart enkel de kabels op het Grove Shield en de sensor-/invoerwaarden. Ideaal om opstellingen te delen zonder Python-oplossing.</span>
+          </span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;background:var(--bg);border:1px solid var(--line);padding:8px 10px;border-radius:6px">
+          <input type="radio" name="cfgMode" value="full" style="margin-top:3px">
+          <span>
+            <b>Compleet project (hardware + Python-bestanden)</b><br>
+            <span class="muted">Bewaart zowel de hardware-opstelling als alle Python-bestanden uit <i>Mijn project</i> in één bestand.</span>
+          </span>
+        </label>
+      </div>
+      <h3>Bestandsnaam</h3>
+      <input type="text" id="cfgFileName" value="pico-hardware-config.json" autocomplete="off" spellcheck="false">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+        <button id="cfgSaveCancel">Annuleren</button>
+        <button class="run" id="cfgSaveConfirm">⬇ Downloaden</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bibliotheken Modal -->
+<div class="back" id="libBack">
+  <div class="modal" role="dialog" aria-label="Bibliotheken">
+    <header><h1>📚 Bibliotheken (/lib)</h1><button id="libClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody">
+      <h3>Geïnstalleerd in de Simulator (/lib)</h3>
+      <div class="liblist" id="simLibList"></div>
+
+      <h3>Geïnstalleerd op de fysieke USB-Pico (/lib) <button id="libRefresh" style="margin-left:8px;padding:0 8px">↻</button></h3>
+      <div class="liblist" id="libInstalled"><span class="muted">niet verbonden met USB-Pico</span></div>
+
+      <h3>Installeren op USB-Pico uit micropython-lib</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input type="text" id="libName" placeholder="naam, bv. umqtt.simple of ssd1306" autocomplete="off" spellcheck="false">
+        <button id="libInstall">Installeren</button>
+      </div>
+      <div class="chips" id="libChips"><span class="muted">lijst met beschikbare bibliotheken laden…</span></div>
+
+      <h3>Eigen .py / .mpy bestand toevoegen</h3>
+      <button id="libUpload">⬆ .py / .mpy kiezen voor /lib</button>
+      <input type="file" id="libFile" multiple accept=".py,.mpy" hidden>
+      <div id="libMsg" class="muted" style="margin-top:10px;white-space:pre-wrap"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+
+<script>
+const EMBEDDED_LIBS = {"BME280.py": "from machine import I2C\nimport time\n\n# BME280 default address.\nBME280_I2CADDR = 0x76\n\n# Operating Modes\nBME280_OSAMPLE_1 = 1\nBME280_OSAMPLE_2 = 2\nBME280_OSAMPLE_4 = 3\nBME280_OSAMPLE_8 = 4\nBME280_OSAMPLE_16 = 5\n\n# BME280 Registers\n\nBME280_REGISTER_DIG_T1 = 0x88  # Trimming parameter registers\nBME280_REGISTER_DIG_T2 = 0x8A\nBME280_REGISTER_DIG_T3 = 0x8C\n\nBME280_REGISTER_DIG_P1 = 0x8E\nBME280_REGISTER_DIG_P2 = 0x90\nBME280_REGISTER_DIG_P3 = 0x92\nBME280_REGISTER_DIG_P4 = 0x94\nBME280_REGISTER_DIG_P5 = 0x96\nBME280_REGISTER_DIG_P6 = 0x98\nBME280_REGISTER_DIG_P7 = 0x9A\nBME280_REGISTER_DIG_P8 = 0x9C\nBME280_REGISTER_DIG_P9 = 0x9E\n\nBME280_REGISTER_DIG_H1 = 0xA1\nBME280_REGISTER_DIG_H2 = 0xE1\nBME280_REGISTER_DIG_H3 = 0xE3\nBME280_REGISTER_DIG_H4 = 0xE4\nBME280_REGISTER_DIG_H5 = 0xE5\nBME280_REGISTER_DIG_H6 = 0xE6\nBME280_REGISTER_DIG_H7 = 0xE7\n\nBME280_REGISTER_CHIPID = 0xD0\nBME280_REGISTER_VERSION = 0xD1\nBME280_REGISTER_SOFTRESET = 0xE0\n\nBME280_REGISTER_CONTROL_HUM = 0xF2\nBME280_REGISTER_CONTROL = 0xF4\nBME280_REGISTER_CONFIG = 0xF5\nBME280_REGISTER_PRESSURE_DATA = 0xF7\nBME280_REGISTER_TEMP_DATA = 0xFA\nBME280_REGISTER_HUMIDITY_DATA = 0xFD\n\n\nclass Device:\n  \"\"\"Class for communicating with an I2C device.\n\n  Allows reading and writing 8-bit, 16-bit, and byte array values to\n  registers on the device.\"\"\"\n\n  def __init__(self, address, i2c):\n    \"\"\"Create an instance of the I2C device at the specified address using\n    the specified I2C interface object.\"\"\"\n    self._address = address\n    self._i2c = i2c\n\n  def writeRaw8(self, value):\n    \"\"\"Write an 8-bit value on the bus (without register).\"\"\"\n    value = value & 0xFF\n    self._i2c.writeto(self._address, value)\n\n  def write8(self, register, value):\n    \"\"\"Write an 8-bit value to the specified register.\"\"\"\n    b=bytearray(1)\n    b[0]=value & 0xFF\n    self._i2c.writeto_mem(self._address, register, b)\n\n  def write16(self, register, value):\n    \"\"\"Write a 16-bit value to the specified register.\"\"\"\n    value = value & 0xFFFF\n    b=bytearray(2)\n    b[0]= value & 0xFF\n    b[1]= (value>>8) & 0xFF\n    self.i2c.writeto_mem(self._address, register, value)\n\n  def readRaw8(self):\n    \"\"\"Read an 8-bit value on the bus (without register).\"\"\"\n    return int.from_bytes(self._i2c.readfrom(self._address, 1),'little') & 0xFF\n\n  def readU8(self, register):\n    \"\"\"Read an unsigned byte from the specified register.\"\"\"\n    return int.from_bytes(\n        self._i2c.readfrom_mem(self._address, register, 1),'little') & 0xFF\n\n  def readS8(self, register):\n    \"\"\"Read a signed byte from the specified register.\"\"\"\n    result = self.readU8(register)\n    if result > 127:\n      result -= 256\n    return result\n\n  def readU16(self, register, little_endian=True):\n    \"\"\"Read an unsigned 16-bit value from the specified register, with the\n    specified endianness (default little endian, or least significant byte\n    first).\"\"\"\n    result = int.from_bytes(\n        self._i2c.readfrom_mem(self._address, register, 2),'little') & 0xFFFF\n    if not little_endian:\n      result = ((result << 8) & 0xFF00) + (result >> 8)\n    return result\n\n  def readS16(self, register, little_endian=True):\n    \"\"\"Read a signed 16-bit value from the specified register, with the\n    specified endianness (default little endian, or least significant byte\n    first).\"\"\"\n    result = self.readU16(register, little_endian)\n    if result > 32767:\n      result -= 65536\n    return result\n\n  def readU16LE(self, register):\n    \"\"\"Read an unsigned 16-bit value from the specified register, in little\n    endian byte order.\"\"\"\n    return self.readU16(register, little_endian=True)\n\n  def readU16BE(self, register):\n    \"\"\"Read an unsigned 16-bit value from the specified register, in big\n    endian byte order.\"\"\"\n    return self.readU16(register, little_endian=False)\n\n  def readS16LE(self, register):\n    \"\"\"Read a signed 16-bit value from the specified register, in little\n    endian byte order.\"\"\"\n    return self.readS16(register, little_endian=True)\n\n  def readS16BE(self, register):\n    \"\"\"Read a signed 16-bit value from the specified register, in big\n    endian byte order.\"\"\"\n    return self.readS16(register, little_endian=False)\n\n\nclass BME280:\n  def __init__(self, mode=BME280_OSAMPLE_1, address=BME280_I2CADDR, i2c=None,\n               **kwargs):\n    # Check that mode is valid.\n    if mode not in [BME280_OSAMPLE_1, BME280_OSAMPLE_2, BME280_OSAMPLE_4,\n                    BME280_OSAMPLE_8, BME280_OSAMPLE_16]:\n        raise ValueError(\n            'Unexpected mode value {0}. Set mode to one of '\n            'BME280_ULTRALOWPOWER, BME280_STANDARD, BME280_HIGHRES, or '\n            'BME280_ULTRAHIGHRES'.format(mode))\n    self._mode = mode\n    # Create I2C device.\n    if i2c is None:\n      raise ValueError('An I2C object is required.')\n    self._device = Device(address, i2c)\n    # Load calibration values.\n    self._load_calibration()\n    self._device.write8(BME280_REGISTER_CONTROL, 0x3F)\n    self.t_fine = 0\n\n  def _load_calibration(self):\n\n    self.dig_T1 = self._device.readU16LE(BME280_REGISTER_DIG_T1)\n    self.dig_T2 = self._device.readS16LE(BME280_REGISTER_DIG_T2)\n    self.dig_T3 = self._device.readS16LE(BME280_REGISTER_DIG_T3)\n\n    self.dig_P1 = self._device.readU16LE(BME280_REGISTER_DIG_P1)\n    self.dig_P2 = self._device.readS16LE(BME280_REGISTER_DIG_P2)\n    self.dig_P3 = self._device.readS16LE(BME280_REGISTER_DIG_P3)\n    self.dig_P4 = self._device.readS16LE(BME280_REGISTER_DIG_P4)\n    self.dig_P5 = self._device.readS16LE(BME280_REGISTER_DIG_P5)\n    self.dig_P6 = self._device.readS16LE(BME280_REGISTER_DIG_P6)\n    self.dig_P7 = self._device.readS16LE(BME280_REGISTER_DIG_P7)\n    self.dig_P8 = self._device.readS16LE(BME280_REGISTER_DIG_P8)\n    self.dig_P9 = self._device.readS16LE(BME280_REGISTER_DIG_P9)\n\n    self.dig_H1 = self._device.readU8(BME280_REGISTER_DIG_H1)\n    self.dig_H2 = self._device.readS16LE(BME280_REGISTER_DIG_H2)\n    self.dig_H3 = self._device.readU8(BME280_REGISTER_DIG_H3)\n    self.dig_H6 = self._device.readS8(BME280_REGISTER_DIG_H7)\n\n    h4 = self._device.readS8(BME280_REGISTER_DIG_H4)\n    h4 = (h4 << 24) >> 20\n    self.dig_H4 = h4 | (self._device.readU8(BME280_REGISTER_DIG_H5) & 0x0F)\n\n    h5 = self._device.readS8(BME280_REGISTER_DIG_H6)\n    h5 = (h5 << 24) >> 20\n    self.dig_H5 = h5 | (\n        self._device.readU8(BME280_REGISTER_DIG_H5) >> 4 & 0x0F)\n\n  def read_raw_temp(self):\n    \"\"\"Reads the raw (uncompensated) temperature from the sensor.\"\"\"\n    meas = self._mode\n    self._device.write8(BME280_REGISTER_CONTROL_HUM, meas)\n    meas = self._mode << 5 | self._mode << 2 | 1\n    self._device.write8(BME280_REGISTER_CONTROL, meas)\n    sleep_time = 1250 + 2300 * (1 << self._mode)\n\n    sleep_time = sleep_time + 2300 * (1 << self._mode) + 575\n    sleep_time = sleep_time + 2300 * (1 << self._mode) + 575\n    time.sleep_us(sleep_time)  # Wait the required time\n    msb = self._device.readU8(BME280_REGISTER_TEMP_DATA)\n    lsb = self._device.readU8(BME280_REGISTER_TEMP_DATA + 1)\n    xlsb = self._device.readU8(BME280_REGISTER_TEMP_DATA + 2)\n    raw = ((msb << 16) | (lsb << 8) | xlsb) >> 4\n    return raw\n\n  def read_raw_pressure(self):\n    \"\"\"Reads the raw (uncompensated) pressure level from the sensor.\"\"\"\n    \"\"\"Assumes that the temperature has already been read \"\"\"\n    \"\"\"i.e. that enough delay has been provided\"\"\"\n    msb = self._device.readU8(BME280_REGISTER_PRESSURE_DATA)\n    lsb = self._device.readU8(BME280_REGISTER_PRESSURE_DATA + 1)\n    xlsb = self._device.readU8(BME280_REGISTER_PRESSURE_DATA + 2)\n    raw = ((msb << 16) | (lsb << 8) | xlsb) >> 4\n    return raw\n\n  def read_raw_humidity(self):\n    \"\"\"Assumes that the temperature has already been read \"\"\"\n    \"\"\"i.e. that enough delay has been provided\"\"\"\n    msb = self._device.readU8(BME280_REGISTER_HUMIDITY_DATA)\n    lsb = self._device.readU8(BME280_REGISTER_HUMIDITY_DATA + 1)\n    raw = (msb << 8) | lsb\n    return raw\n\n  def read_temperature(self):\n    \"\"\"Get the compensated temperature in 0.01 of a degree celsius.\"\"\"\n    adc = self.read_raw_temp()\n    var1 = ((adc >> 3) - (self.dig_T1 << 1)) * (self.dig_T2 >> 11)\n    var2 = ((\n        (((adc >> 4) - self.dig_T1) * ((adc >> 4) - self.dig_T1)) >> 12) *\n        self.dig_T3) >> 14\n    self.t_fine = var1 + var2\n    return (self.t_fine * 5 + 128) >> 8\n\n  def read_pressure(self):\n    \"\"\"Gets the compensated pressure in Pascals.\"\"\"\n    adc = self.read_raw_pressure()\n    var1 = self.t_fine - 128000\n    var2 = var1 * var1 * self.dig_P6\n    var2 = var2 + ((var1 * self.dig_P5) << 17)\n    var2 = var2 + (self.dig_P4 << 35)\n    var1 = (((var1 * var1 * self.dig_P3) >> 8) +\n            ((var1 * self.dig_P2) >> 12))\n    var1 = (((1 << 47) + var1) * self.dig_P1) >> 33\n    if var1 == 0:\n      return 0\n    p = 1048576 - adc\n    p = (((p << 31) - var2) * 3125) // var1\n    var1 = (self.dig_P9 * (p >> 13) * (p >> 13)) >> 25\n    var2 = (self.dig_P8 * p) >> 19\n    return ((p + var1 + var2) >> 8) + (self.dig_P7 << 4)\n\n  def read_humidity(self):\n    adc = self.read_raw_humidity()\n    # print 'Raw humidity = {0:d}'.format (adc)\n    h = self.t_fine - 76800\n    h = (((((adc << 14) - (self.dig_H4 << 20) - (self.dig_H5 * h)) +\n         16384) >> 15) * (((((((h * self.dig_H6) >> 10) * (((h *\n                          self.dig_H3) >> 11) + 32768)) >> 10) + 2097152) *\n                          self.dig_H2 + 8192) >> 14))\n    h = h - (((((h >> 15) * (h >> 15)) >> 7) * self.dig_H1) >> 4)\n    h = 0 if h < 0 else h\n    h = 419430400 if h > 419430400 else h\n    return h >> 12\n\n  @property\n  def temperature(self):\n    \"Return the temperature in degrees.\"\n    t = self.read_temperature()\n    ti = t // 100\n    td = t - ti * 100\n    return \"{}.{:02d}C\".format(ti, td)\n\n  @property\n  def pressure(self):\n    \"Return the temperature in hPa.\"\n    p = self.read_pressure() // 256\n    pi = p // 100\n    pd = p - pi * 100\n    return \"{}.{:02d}hPa\".format(pi, pd)\n\n  @property\n  def humidity(self):\n    \"Return the humidity in percent.\"\n    h = self.read_humidity()\n    hi = h // 1024\n    hd = h * 100 // 1024 - hi * 100\n    return \"{}.{:02d}%\".format(hi, hd)\n", "BMP280.py": "# bmp280.py from machine import I2C\nimport time\n\n# BMP280 I2C adres\nBMP280_I2CADDR = 0x77\n\n# BMP280 registers\nBMP280_REGISTER_DIG_T1 = 0x88\nBMP280_REGISTER_DIG_T2 = 0x8A\nBMP280_REGISTER_DIG_T3 = 0x8C\n\nBMP280_REGISTER_DIG_P1 = 0x8E\nBMP280_REGISTER_DIG_P2 = 0x90\nBMP280_REGISTER_DIG_P3 = 0x92\nBMP280_REGISTER_DIG_P4 = 0x94\nBMP280_REGISTER_DIG_P5 = 0x96\nBMP280_REGISTER_DIG_P6 = 0x98\nBMP280_REGISTER_DIG_P7 = 0x9A\nBMP280_REGISTER_DIG_P8 = 0x9C\nBMP280_REGISTER_DIG_P9 = 0x9E\n\nBMP280_REGISTER_CONTROL = 0xF4\nBMP280_REGISTER_CONFIG = 0xF5\nBMP280_REGISTER_TEMP_DATA = 0xFA\nBMP280_REGISTER_PRESSURE_DATA = 0xF7\n\nclass Device:\n    def __init__(self, address, i2c):\n        self._address = address\n        self._i2c = i2c\n\n    def write8(self, register, value):\n        self._i2c.writeto_mem(self._address, register, bytes([value & 0xFF]))\n\n    def readU8(self, register):\n        return int.from_bytes(self._i2c.readfrom_mem(self._address, register, 1), 'little')\n\n    def readS8(self, register):\n        result = self.readU8(register)\n        return result - 256 if result > 127 else result\n\n    def readU16LE(self, register):\n        return int.from_bytes(self._i2c.readfrom_mem(self._address, register, 2), 'little')\n\n    def readS16LE(self, register):\n        result = self.readU16LE(register)\n        return result - 65536 if result > 32767 else result\n\nclass BMP280:\n    def __init__(self, i2c, address=BMP280_I2CADDR):\n        self._device = Device(address, i2c)\n        self._load_calibration()\n        self._device.write8(BMP280_REGISTER_CONTROL, 0x3F)\n        self.t_fine = 0\n\n    def _load_calibration(self):\n        d = self._device\n        self.dig_T1 = d.readU16LE(BMP280_REGISTER_DIG_T1)\n        self.dig_T2 = d.readS16LE(BMP280_REGISTER_DIG_T2)\n        self.dig_T3 = d.readS16LE(BMP280_REGISTER_DIG_T3)\n\n        self.dig_P1 = d.readU16LE(BMP280_REGISTER_DIG_P1)\n        self.dig_P2 = d.readS16LE(BMP280_REGISTER_DIG_P2)\n        self.dig_P3 = d.readS16LE(BMP280_REGISTER_DIG_P3)\n        self.dig_P4 = d.readS16LE(BMP280_REGISTER_DIG_P4)\n        self.dig_P5 = d.readS16LE(BMP280_REGISTER_DIG_P5)\n        self.dig_P6 = d.readS16LE(BMP280_REGISTER_DIG_P6)\n        self.dig_P7 = d.readS16LE(BMP280_REGISTER_DIG_P7)\n        self.dig_P8 = d.readS16LE(BMP280_REGISTER_DIG_P8)\n        self.dig_P9 = d.readS16LE(BMP280_REGISTER_DIG_P9)\n\n    def _read_raw_temp(self):\n        msb = self._device.readU8(BMP280_REGISTER_TEMP_DATA)\n        lsb = self._device.readU8(BMP280_REGISTER_TEMP_DATA + 1)\n        xlsb = self._device.readU8(BMP280_REGISTER_TEMP_DATA + 2)\n        return ((msb << 16) | (lsb << 8) | xlsb) >> 4\n\n    def _read_raw_pressure(self):\n        msb = self._device.readU8(BMP280_REGISTER_PRESSURE_DATA)\n        lsb = self._device.readU8(BMP280_REGISTER_PRESSURE_DATA + 1)\n        xlsb = self._device.readU8(BMP280_REGISTER_PRESSURE_DATA + 2)\n        return ((msb << 16) | (lsb << 8) | xlsb) >> 4\n\n    def read_temperature(self):\n        adc_T = self._read_raw_temp()\n        var1 = (((adc_T >> 3) - (self.dig_T1 << 1)) * self.dig_T2) >> 11\n        var2 = (((((adc_T >> 4) - self.dig_T1) * ((adc_T >> 4) - self.dig_T1)) >> 12) * self.dig_T3) >> 14\n        self.t_fine = var1 + var2\n        temp = (self.t_fine * 5 + 128) >> 8\n        return temp / 100.0\n\n    def read_pressure(self):\n        adc_P = self._read_raw_pressure()\n        var1 = self.t_fine - 128000\n        var2 = var1 * var1 * self.dig_P6\n        var2 += (var1 * self.dig_P5) << 17\n        var2 += self.dig_P4 << 35\n        var1 = ((var1 * var1 * self.dig_P3) >> 8) + ((var1 * self.dig_P2) >> 12)\n        var1 = (((1 << 47) + var1) * self.dig_P1) >> 33\n        if var1 == 0:\n            return 0  # avoid division by zero\n        p = 1048576 - adc_P\n        p = (((p << 31) - var2) * 3125) // var1\n        var1 = (self.dig_P9 * (p >> 13) * (p >> 13)) >> 25\n        var2 = (self.dig_P8 * p) >> 19\n        p = ((p + var1 + var2) >> 8) + (self.dig_P7 << 4)\n        return p / 256.0\n\n    @property\n    def temperature(self):\n        return \"{:.2f} C\".format(self.read_temperature())\n\n    @property\n    def pressure(self):\n        return \"{:.2f} hPa\".format(self.read_pressure() / 100)\n\n", "dht11.py": "import time\nfrom machine import Pin\n\nMAXTIMINGS  = 85\n\nDHT11 = 11\nDHT22 = 22\nDHT21 = 21\nAM2301 = 21\n\nclass DHT(object):\n    def __init__(self, data_pin,Type=DHT11):\n        self.Data_pin = data_pin\n        self.__pinData = Pin(data_pin, Pin.OUT)\n        self.firstreading = True\n        self.__pinData.value(1)\n        self._lastreadtime = 0\n        self.data=[0]*5\n        self.temp = 0\n        self.humid = 0\n\n    def read(self):\n        i=0\n        j=0\n        self.__pinData.value(1) \n        #time.sleep(0.25) \n\n        self.data[0] =  self.data[1] =  self.data[2] =  self.data[3] =  self.data[4] = 0 \n        \n        # now pull it low for ~20 milliseconds\n        pinData = Pin(self.Data_pin, Pin.OUT, None)\n        pinData.value(0) \n        time.sleep_ms(20)\n        pinData.value(1)\n        time.sleep_us(41)\n        pinData = Pin(self.Data_pin, Pin.IN)\n        DHT11_TIMEOUT = -1\n        time_cnt=0\n        while(0 ==pinData.value()):\n            time.sleep_us(5)  \n            time_cnt = time_cnt+1\n            if(time_cnt > 16): \n                return\n        \n        #DHT11将总线拉高至至少80us，为发送传感器数据做准备。\n        time_cnt=0\n        while(1 == pinData.value()):\n            time.sleep_us(5)   \n            time_cnt = time_cnt+1\n            if(time_cnt > 16): \n                return  \n        \n        \n        for j in range(5):\n            i = 0\n            result=0\n            PINC = 1\n            for i in range(8):\n\n                while(not (PINC & pinData.value())):  # wait for 50us\n                    pass\n                    #print('wait 50us')\n                time.sleep_us(25)\n\n                if(PINC & pinData.value()):\n                    result |=(1<<(7-i))\n                while(PINC & pinData.value()):  # wait '0' finish\n                    time.sleep_us(5)   \n                    time_cnt = time_cnt+1\n                    if(time_cnt > 20): \n                        return  \n                    #print('wait 1')\n            self.data[j] = result\n\n        pinData = Pin(self.Data_pin, Pin.OUT, None)\n        pinData.value(1)   \n\n        dht11_check_sum = (self.data[0]+self.data[1]+self.data[2]+self.data[3]&0xff)\n        # check check_sum\n        if(self.data[4] is not dht11_check_sum):\n            print(\"DHT11 checksum error\")\n        #print(self.data) \n        if ((j >= 4) and ( self.data[4] == dht11_check_sum)):\n            return True \n        return False\n        \n    def readHumidity(self):\n        if (self.read()):\n            self.humid = float(self.data[0])\n            self.humid = self.humid + float(self.data[1]/10)\n        return self.humid\n\n    def readTemperature(self):\n        if (self.read()):\n            self.temp = float(self.data[2])\n            self.temp = self.temp + float(self.data[3]/10)\n        return self.temp\n    \n    def readTempHumid(self):\n        if (self.read()):        \n            self.temp = float(self.data[2])\n            self.temp = self.temp + float(self.data[3]/10)\n            self.humid = float(self.data[0])\n            self.humid = self.humid + float(self.data[1]/10)\n        return self.temp , self.humid\n", "dht20.py": "from machine import I2C\nfrom time import sleep_ms\nclass DHT20(object):\n    def __init__(self, i2c):\n        self.i2c = i2c\n        if (self.dht20_read_status() & 0x80) == 0x80:\n            self.dht20_init()  \n            \n    def read_dht20():\n        self.i2c.writeto(0x38, bytes([0xac,0x33,0x00]))\n        sleep_ms(80)\n        cnt = 0\n        while (self.dht20_read_status() & 0x80) == 0x80:\n            sleep_ms(1)\n            if cnt >= 100:\n                cnt += 1\n                break\n        data = self.i2c.readfrom(0x38, 7, True)\n        n = []\n        for i in data[:]:\n            n.append(i)\n        return n\n        \n    def dht20_read_status(self):\n        data = self.i2c.readfrom(0x38, 1, True)\n        return data[0]\n    \n    def dht20_init(self):\n        i2c.writeto(0x38, bytes([0xa8,0x00,0x00]))\n        sleep_ms(10)\n        i2c.writeto(0x38, bytes([0xbe,0x08,0x00]))\n        \n    def calc_crc8(self,data):\n        crc = 0xff\n        for i in data[:-1]:\n            crc ^= i\n            for j in range(8):\n                if crc & 0x80:\n                    crc = (crc << 1) ^ 0x31\n                else:\n                    crc = (crc << 1)\n        return crc\n    \n    def dht20_temperature(self):\n        data = self.read_dht20()\n        Temper = 0\n        if 1:\n            Temper = (Temper | data[3]) << 8\n            Temper = (Temper | data[4]) << 8\n            Temper = Temper | data[5]\n            Temper = Temper & 0xfffff\n            Temper = (Temper * 200 * 10 / 1024 / 1024 - 500)/10\n        return Temper\n    def dht20_humidity(self):\n        \n        data = self.read_dht20()\n        humidity = 0\n        if 1:\n            humidity = (humidity | data[1]) << 8\n            humidity = (humidity | data[2]) << 8\n            humidity = humidity | data[3]\n            humidity = humidity >> 4\n            humidity = (humidity * 100 * 10 / 1024 / 1024)/10\n        return humidity", "dht20 (aangepast).py": "from machine import I2C\nfrom time import sleep_ms\nclass DHT20(object):\n    def __init__(self, i2c):\n        self.i2c = i2c\n        if (self.dht20_read_status() & 0x80) == 0x80:\n            self.dht20_init()  \n            \n    def read_dht20(self):\n        self.i2c.writeto(0x38, bytes([0xac,0x33,0x00]))\n        sleep_ms(80)\n        cnt = 0\n        while (self.dht20_read_status() & 0x80) == 0x80:\n            sleep_ms(1)\n            if cnt >= 100:\n                cnt += 1\n                break\n        data = self.i2c.readfrom(0x38, 7, True)\n        n = []\n        for i in data[:]:\n            n.append(i)\n        return n\n        \n    def dht20_read_status(self):\n        data = self.i2c.readfrom(0x38, 1, True)\n        return data[0]\n    \n    def dht20_init(self):\n        i2c.writeto(0x38, bytes([0xa8,0x00,0x00]))\n        sleep_ms(10)\n        i2c.writeto(0x38, bytes([0xbe,0x08,0x00]))\n        \n    def calc_crc8(self,data):\n        crc = 0xff\n        for i in data[:-1]:\n            crc ^= i\n            for j in range(8):\n                if crc & 0x80:\n                    crc = (crc << 1) ^ 0x31\n                else:\n                    crc = (crc << 1)\n        return crc\n    \n    def dht20_temperature(self):\n        data = self.read_dht20()\n        Temper = 0\n        if 1:\n            Temper = (Temper | data[3]) << 8\n            Temper = (Temper | data[4]) << 8\n            Temper = Temper | data[5]\n            Temper = Temper & 0xfffff\n            Temper = (Temper * 200 * 10 / 1024 / 1024 - 500)/10\n        return Temper\n    def dht20_humidity(self):\n        \n        data = self.read_dht20()\n        humidity = 0\n        if 1:\n            humidity = (humidity | data[1]) << 8\n            humidity = (humidity | data[2]) << 8\n            humidity = humidity | data[3]\n            humidity = humidity >> 4\n            humidity = (humidity * 100 * 10 / 1024 / 1024)/10\n        return humidity", "lcd1602.py": "from machine import I2C, Pin\nimport time\nclass LCD1602(object):\n    LCD_CLEARDISPLAY = 0x01\n    LCD_RETURNHOME = 0x02\n    LCD_ENTRYMODESET = 0x04\n    LCD_DISPLAYCONTROL = 0x08\n    LCD_CURSORSHIFT = 0x10\n    LCD_FUNCTIONSET = 0x20\n    LCD_SETCGRAMADDR = 0x40\n    LCD_SETDDRAMADDR = 0x80\n    LCD_ENTRYRIGHT = 0x00\n    LCD_ENTRYLEFT = 0x02\n    LCD_ENTRYSHIFTINCREMENT = 0x01\n    LCD_ENTRYSHIFTDECREMENT = 0x00\n    LCD_DISPLAYON = 0x04\n    LCD_DISPLAYOFF = 0x00\n    LCD_CURSORON = 0x02\n    LCD_CURSOROFF = 0x00\n    LCD_BLINKON = 0x01\n    LCD_BLINKOFF = 0x00\n    LCD_DISPLAYMOVE = 0x08\n    LCD_CURSORMOVE = 0x00\n    LCD_MOVERIGHT = 0x04\n    LCD_MOVELEFT = 0x00\n    LCD_8BITMODE = 0x10\n    LCD_4BITMODE = 0x00\n    LCD_2LINE = 0x08\n    LCD_1LINE = 0x00\n    LCD_5x10DOTS = 0x04\n    LCD_5x8DOTS = 0x00\n    def __init__(self, i2c, lines, dotsize, lcd_addr=0x3E):\n        self.i2c = i2c\n        self.lcd_address = lcd_addr\n        self.line = lines\n        self.currline = 0\n        self.display_control = self.LCD_DISPLAYON\n        if (lines > 1):\n            self.display_control |= self.LCD_2LINE\n        if (dotsize != 0 & lines == 1):\n            self.display_control |= self.LCD_5x10DOTS\n        time.sleep_ms(50)\n        self.command(self.LCD_FUNCTIONSET | self.display_control)\n        time.sleep_us(4500)\n        self.command(self.LCD_FUNCTIONSET | self.display_control)\n        time.sleep_us(150)\n        self.command(self.LCD_FUNCTIONSET | self.display_control)\n        self.command(self.LCD_FUNCTIONSET | self.display_control)\n        self.display_mode = self.LCD_DISPLAYON | self.LCD_CURSOROFF | self.LCD_BLINKOFF\n        self.display()\n        self.clear()\n        self.display_mode = self.LCD_ENTRYLEFT | self.LCD_ENTRYSHIFTDECREMENT\n        self.command(self.LCD_ENTRYMODESET | self.display_mode)\n    def clear(self):\n        self.command(self.LCD_CLEARDISPLAY)\n        time.sleep_ms(2)\n    def home(self):\n        self.command(self.LCD_RETURNHOME)\n        time.sleep_ms(2)\n    def setCursor(self, col, row):\n        col = (col | 0x80) if row == 0 else (col | 0xc0)\n        self.command(col)\n    def no_display(self):\n        self.display_control &= ~self.LCD_DISPLAYON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def display(self):\n        self.display_control |= self.LCD_DISPLAYON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def no_cursor(self):\n        self.display_control &= ~self.LCD_CURSORON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def cursor(self):\n        self.display_control |= self.LCD_CURSORON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def no_blink(self):\n        self.display_control &= ~self.LCD_BLINKON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def blink(self):\n        self.display_control |= self.LCD_BLINKON\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def autoscroll(self):\n        self.display_control |= self.LCD_ENTRYSHIFTINCREMENT\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def no_autoscroll(self):\n        self.display_control &= ~self.LCD_ENTRYSHIFTINCREMENT\n        self.command(self.LCD_DISPLAYCONTROL | self.display_control)\n    def create_char(self, location, charmap):\n        location &= 0x07\n        self.command(self.LCD_SETCGRAMADDR | (location << 3))\n        dta = bytearray([charmap])\n        self.i2c.writeto_mem(self.lcd_address, 0x40, dta)\n    def command(self, command):\n        command = bytearray([command])\n        self.i2c.writeto_mem(self.lcd_address, 0x80, command)\n    def write(self, command):\n        command = bytearray([command])\n        self.i2c.writeto_mem(self.lcd_address, 0x40, command)\n    def print(self, text):\n        for char in text:\n            self.write(ord(char))\n\nclass LCD1602_RGB(LCD1602):\n    WHITE = 0\n    RED = 1\n    GREEN = 2\n    BLUE = 3\n    REG_RED = 0x04\n    REG_GREEN = 0x03\n    REG_BLUE = 0x02\n    REG_MODE1 = 0x00\n    REG_MODE2 = 0x01\n    REG_OUTPUT = 0x08\n    def __init__(self, i2c, lines, dotsize, lcd_addr=0x3E, rgb_addr=0x62):\n        self.rgb_address = rgb_addr\n        LCD1602.__init__(self, i2c, lines, dotsize, lcd_addr)\n        self.set_reg(0, 0)\n        self.set_reg(1, 0)\n        self.set_reg(0x08, 0xAA)\n        self.set_rgb(255, 255, 255)\n    def set_reg(self, addr, value):\n        value = bytearray([value])\n        self.i2c.writeto_mem(self.rgb_address, addr, bytearray([]))\n        self.i2c.writeto_mem(self.rgb_address, addr, value)\n    def set_rgb(self, red, green, blue):\n        r = int(red)\n        g = int(green)\n        b = int(blue)\n        self.set_reg(self.REG_RED, r)\n        self.set_reg(self.REG_GREEN, g)\n        self.set_reg(self.REG_BLUE, b)\n    def set_color(self, color):\n        if(color == 0): self.set_rgb(255, 255, 255)\n        elif(color == 1): self.set_rgb(255, 0, 0)\n        elif(color == 2): self.set_rgb(0, 255, 0)\n        elif(color == 3): self.set_rgb(0, 0, 255)\n", "pico_netwerk_time.py": "import socket\nimport struct\nimport utime\nfrom machine import Pin, RTC\nimport math\n\nNTP_DELTA = 2208988800\nNTP_HOST = \"pool.ntp.org\"\n\nclass PicoTime:\n    def __init__(self, led_pin=\"LED\", standard_timezone_offset=1, dst_timezone_offset=2):\n        self.led = Pin(led_pin, Pin.OUT)\n        self.standard_timezone_offset = standard_timezone_offset * 3600\n        self.dst_timezone_offset = dst_timezone_offset * 3600\n\n    def is_dst(self, current_time):\n        year, month, day, _, hour, minute, second, _ = current_time\n        if month < 3 or month > 10:\n            return False\n        if month > 3 and month < 10:\n            return True\n        previous_sunday = day - (utime.localtime(utime.mktime((year, month, day, hour, minute, second, 0, 0)))[6])\n        if month == 3:\n            return previous_sunday >= 25\n        if month == 10:\n            return previous_sunday < 25\n        return False\n\n    def get_timezone_offset(self, current_time):\n        if self.is_dst(current_time):\n            return self.dst_timezone_offset\n        else:\n            return self.standard_timezone_offset\n\n    def set_time(self):\n        NTP_QUERY = bytearray(48)\n        NTP_QUERY[0] = 0x1B\n        addr = socket.getaddrinfo(NTP_HOST, 123)[0][-1]\n        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n        try:\n            s.settimeout(1)\n            res = s.sendto(NTP_QUERY, addr)\n            msg = s.recv(48)\n        finally:\n            s.close()\n        val = struct.unpack(\"!I\", msg[40:44])[0]\n        t = val - NTP_DELTA\n        tm = utime.gmtime(t)\n        timezone_offset = self.get_timezone_offset(tm)\n        t += timezone_offset\n        tm = utime.gmtime(t)\n        RTC().datetime((tm[0], tm[1], tm[2], tm[6] + 1, tm[3], tm[4], tm[5], 0))\n        print(\"Time set to:\", utime.localtime())\n        self.led.on()\n        utime.sleep(1)\n        self.led.off()\n\n    def _calculate_sun_time(self, latitude, longitude, is_sunrise, zenith=90.83):\n        now = utime.localtime()\n        n1 = math.floor(275 * now[1] / 9)\n        n2 = math.floor((now[1] + 9) / 12)\n        n3 = (1 + math.floor((now[0] - 4 * math.floor(now[0] / 4) + 2) / 3))\n        n = n1 - (n2 * n3) + now[2] - 30\n        lng_hour = longitude / 15\n        t = n + ((6 - lng_hour) / 24) if is_sunrise else n + ((18 - lng_hour) / 24)\n        m = (0.9856 * t) - 3.289\n        l = m + (1.916 * math.sin(math.radians(m))) + (0.020 * math.sin(2 * math.radians(m))) + 282.634\n        l = l % 360\n        ra = math.degrees(math.atan(0.91764 * math.tan(math.radians(l))))\n        ra = ra % 360\n        l_quadrant = (math.floor(l / 90)) * 90\n        ra_quadrant = (math.floor(ra / 90)) * 90\n        ra = ra + (l_quadrant - ra_quadrant)\n        ra = ra / 15\n        sin_dec = 0.39782 * math.sin(math.radians(l))\n        cos_dec = math.cos(math.asin(sin_dec))\n        cos_h = (math.cos(math.radians(zenith)) - (sin_dec * math.sin(math.radians(latitude)))) / (cos_dec * math.cos(math.radians(latitude)))\n        if cos_h > 1: return \"The sun never rises on this location on the specified date\"\n        if cos_h < -1: return \"The sun never sets on this location on the specified date\"\n        h = 360 - math.degrees(math.acos(cos_h)) if is_sunrise else math.degrees(math.acos(cos_h))\n        h = h / 15\n        t = h + ra - (0.06571 * t) - 6.622\n        ut = t - lng_hour\n        ut = ut % 24\n        local_t = ut + self.get_timezone_offset(utime.localtime()) / 3600\n        local_t = local_t % 24\n        hr = int(local_t)\n        min = int((local_t - hr) * 60)\n        return f\"{hr:02d}:{min:02d}\"\n\n    def sunrise(self, latitude, longitude): return self._calculate_sun_time(latitude, longitude, is_sunrise=True)\n    def sunset(self, latitude, longitude): return self._calculate_sun_time(latitude, longitude, is_sunrise=False)\n", "pico_network.py": "import network\nimport socket\nfrom time import sleep\nfrom picozero import pico_temp_sensor, pico_led\nimport machine\n\nclass PicoNetwork:\n    def __init__(self, ssid, password):\n        self.ssid = ssid\n        self.password = password\n        self.wlan = network.WLAN(network.STA_IF)\n\n    def connect(self):\n        self.wlan.active(True)\n        self.wlan.connect(self.ssid, self.password)\n        while not self.wlan.isconnected():\n            print('Waiting for connection...')\n            sleep(1)\n        ip = self.wlan.ifconfig()[0]\n        print(f'Connected on {ip}')\n        return ip\n\n    def reset(self):\n        machine.reset()\n", "scd30.py": "from machine import I2C\nimport utime\nimport struct\n\nclass SCD30:\n    class NotFoundException(Exception): pass\n    class CRCException(Exception): pass\n    START_CONT_MEASURE = 0x0010\n    STOP_CONT_MEASURE = 0x0104\n    SET_MEASURE_INTERVAL = 0x4600\n    GET_STATUS_READY = 0x0202\n    READ_MEASUREMENT = 0x0300\n    SET_ASC = 0x5306\n    SET_FRC = 0x5204\n    SET_TEMP_OFFSET = 0x5403\n    SET_ALT_COMP = 0x5102\n    GET_FIRMWARE_VER = 0xd100\n    SOFT_RESET = 0xd304\n    CLOCK_TIME_US = 10\n    CRC_TABLE = [\n        0, 49, 98, 83, 196, 245, 166, 151, 185, 136, 219, 234, 125, 76, 31, 46,\n        67, 114, 33, 16, 135, 182, 229, 212, 250, 203, 152, 169, 62, 15, 92, 109,\n        134, 183, 228, 213, 66, 115, 32, 17, 63, 14, 93, 108, 251, 202, 153, 168,\n        197, 244, 167, 150, 1, 48, 99, 82, 124, 77, 30, 47, 184, 137, 218, 235,\n        61, 12, 95, 110, 249, 200, 155, 170, 132, 181, 230, 215, 64, 113, 34, 19,\n        126, 79, 28, 45, 186, 139, 216, 233, 199, 246, 165, 148, 3, 50, 97, 80,\n        187, 138, 217, 232, 127, 78, 29, 44, 2, 51, 96, 81, 198, 247, 164, 149,\n        248, 201, 154, 171, 60, 13, 94, 111, 65, 112, 35, 18, 133, 180, 231, 214,\n        122, 75, 24, 41, 190, 143, 220, 237, 195, 242, 161, 144, 7, 54, 101, 84,\n        57, 8, 91, 106, 253, 204, 159, 174, 128, 177, 226, 211, 68, 117, 38, 23,\n        252, 205, 158, 175, 56, 9, 90, 107, 69, 116, 39, 22, 129, 176, 227, 210,\n        191, 142, 221, 236, 123, 74, 25, 40, 6, 55, 100, 85, 194, 243, 160, 145,\n        71, 118, 37, 20, 131, 178, 225, 208, 254, 207, 156, 173, 58, 11, 88, 105,\n        4, 53, 102, 87, 192, 241, 162, 147, 189, 140, 223, 238, 121, 72, 27, 42,\n        193, 240, 163, 146, 5, 52, 103, 86, 120, 73, 26, 43, 188, 141, 222, 239,\n        130, 179, 224, 209, 70, 119, 36, 21, 59, 10, 89, 104, 255, 206, 157, 172\n    ]\n    def __init__(self, i2c, addr, pause=1000):\n        self.i2c = i2c\n        self.pause = pause\n        self.addr = addr\n        if not addr in i2c.scan(): raise self.NotFoundException\n    def start_continous_measurement(self, ambient_pressure=0):\n        bint = struct.pack('>H', ambient_pressure)\n        crc = self.__crc(bint[0], bint[1])\n        self.i2c.writeto_mem(self.addr, self.START_CONT_MEASURE, bint + bytes([crc]), addrsize=16)\n    def stop_continous_measurement(self): self.__write_command(self.STOP_CONT_MEASURE)\n    def soft_reset(self): self.__write_command(self.SOFT_RESET)\n    def get_firmware_version(self):\n        ver = self.__read_bytes(self.GET_FIRMWARE_VER, 3)\n        self.__check_crc(ver)\n        return struct.unpack('BB', ver)\n    def read_measurement(self):\n        measurement = self.__read_bytes(self.READ_MEASUREMENT, 18)\n        for i in range(0, len(measurement), 3): self.__check_crc(measurement[i:i+3])\n        co2 = struct.unpack('>f', measurement[0:2] + measurement[3:5])[0]\n        temperature = struct.unpack('>f', measurement[6:8] + measurement[9:11])[0]\n        relh = struct.unpack('>f', measurement[12:14] + measurement[15:17])[0]\n        return (co2, temperature, relh)\n    def get_status_ready(self):\n        ready = self.__read_bytes(self.GET_STATUS_READY, 3)\n        self.__check_crc(ready)\n        return struct.unpack('>H', ready)[0]\n    def __write_command(self, cmd): self.i2c.writeto(self.addr, struct.pack('>H', cmd))\n    def __read_bytes(self, cmd, count):\n        self.__write_command(cmd)\n        utime.sleep_us(self.pause)\n        return self.i2c.readfrom(self.addr, count)\n    def __check_crc(self, arr):\n        assert (len(arr) == 3)\n        if self.__crc(arr[0], arr[1]) != arr[2]: raise self.CRCException\n    def __crc(self, msb, lsb):\n        crc = 0xff\n        crc ^= msb\n        crc = self.CRC_TABLE[crc]\n        if lsb is not None:\n            crc ^= lsb\n            crc = self.CRC_TABLE[crc]\n        return crc\n", "sgp30.py": "import struct\nimport time\n\n__version__ = '0.0.2'\nSGP30_I2C_ADDR = 0x58\n\nclass SGP30Reading:\n    __slots__ = 'equivalent_co2', 'total_voc'\n    def __init__(self, eco2, tvoc):\n        self.equivalent_co2 = eco2\n        self.total_voc = tvoc\n    def __str__(self):\n        return f\"Air Quality:\\nEquivalent C02: {self.equivalent_co2: 5d} (ppm)\\nTotal VOC:      {self.total_voc: 5d} (ppb)\\n\"\n\nclass SGP30:\n    def __init__(self, i2c_dev=None, i2c_msg=None, i2c_addr=SGP30_I2C_ADDR):\n        self.commands = {\n            'init_air_quality': (0x2003, 0, 0),\n            'measure_air_quality': (0x2008, 0, 2),\n            'get_baseline': (0x2015, 0, 2),\n            'set_baseline': (0x201e, 2, 0),\n            'set_humidity': (0x2061, 1, 0),\n            'get_feature_set_version': (0x202f, 0, 1),\n            'measure_raw_signals': (0x2050, 0, 2),\n            'get_serial_id': (0x3682, 0, 3)\n        }\n        self._i2c_addr = i2c_addr\n        self._i2c_dev = i2c_dev\n        self._i2c_msg = i2c_msg\n    def get_air_quality(self):\n        return SGP30Reading(420, 12)\n"};
+</script>
+
+<script>
+const $ = s => document.querySelector(s);
+const enc = new TextEncoder(), dec8 = new TextDecoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- paden ---------- */
+const norm = p => { const a = []; for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') a.pop(); else a.push(s); } return '/' + a.join('/'); };
+const dirname = p => norm(p.split('/').slice(0, -1).join('/') || '/');
+const basename = p => p.split('/').filter(Boolean).pop() || '/';
+const joinp = (a, b) => norm(a + '/' + b);
+const parseId = id => { const i = id.indexOf(':'); return { rk: id.slice(0, i), path: id.slice(i + 1) }; };
+const mkId = (rk, p) => rk + ':' + norm(p);
+
+/* ---------- standaardcode ---------- */
+const STARTER = `# Grove Shield voor Raspberry Pi Pico - Klaslokaal
+# 1. Klik rechts op een poort (bv. D16) of op '👁 Alleen aangesloten' om onderdelen te koppelen.
+# 2. Druk op "Uitvoeren" (Ctrl+Enter) om de simulatie in run-modus te testen.
+# 3. Gebruik de shell hieronder om tijdens run-modus extra statements te testen.
+
+from machine import Pin
+import time
+
+led = Pin(16, Pin.OUT)
+knop = Pin(18, Pin.IN, Pin.PULL_DOWN)
+
+print("Run-modus actief: druk op de Grove knop op D18 om de LED op D16 te laten branden...")
+while True:
+    led.value(1 if knop.value() == 1 else 0)
+    time.sleep(0.05)
+`;
+
+/* ---------- CodeMirror Editor ---------- */
+const cm = CodeMirror.fromTextArea($('#code'), {
+  mode: 'python', theme: 'material-darker', lineNumbers: true, indentUnit: 4,
+  matchBrackets: true, autoCloseBrackets: true,
+  extraKeys: {
+    Tab: c => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('    ', 'end'),
+    'Shift-Tab': c => c.indentSelection('subtract'),
+    'Ctrl-Enter': () => { runActive(); }, 'Cmd-Enter': () => { runActive(); },
+    'Ctrl-S': () => { saveAll(); }, 'Cmd-S': () => { saveAll(); },
+    'Ctrl-Z': c => c.undo(), 'Cmd-Z': c => c.undo(),
+    'Ctrl-Y': c => c.redo(), 'Shift-Ctrl-Z': c => c.redo(), 'Shift-Cmd-Z': c => c.redo()
+  }
+});
+cm.on('change', () => renderTabs());
+
+/* ---------- Terminal / Shell ---------- */
+const outEl = $('#out');
+let lineEl = null, chars = [], col = 0, escCarry = '';
+function newLine() {
+  lineEl = document.createElement('div'); lineEl.className = 'l'; outEl.appendChild(lineEl); chars = []; col = 0;
+  while (outEl.childNodes.length > 3000) outEl.removeChild(outEl.firstChild);
+}
+newLine();
+function termWrite(t) {
+  t = escCarry + t; escCarry = '';
+  const k = t.lastIndexOf('\x1b');
+  if (k >= 0 && !/^\x1b\[[0-9;?]*[A-Za-z]/.test(t.slice(k)) && t.length - k < 12 && !/^\x1b[^\[]/.test(t.slice(k))) { escCarry = t.slice(k); t = t.slice(0, k); }
+  t = t.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[^\[]/g, '');
+  for (const ch of t) {
+    if (ch === '\n') { lineEl.textContent = chars.join(''); newLine(); }
+    else if (ch === '\r') col = 0;
+    else if (ch === '\b') { if (col > 0) col--; }
+    else if (ch === '\x07' || ch === '\x00') {}
+    else chars[col++] = ch;
+  }
+  lineEl.textContent = chars.join('');
+  outEl.scrollTop = outEl.scrollHeight;
+}
+function out(text, cls) {
+  if (chars.length) newLine();
+  lineEl.className = 'l ' + (cls || ''); lineEl.textContent = text; newLine();
+  outEl.scrollTop = outEl.scrollHeight;
+}
+const setStatus = t => { $('#status').textContent = t; };
+
+/* ---------- Doelmodus: 'sim' of 'usb' ---------- */
+let targetMode = 'sim';
+function setTargetMode(m) {
+  targetMode = m;
+  $('#modeSim').classList.toggle('active', m === 'sim');
+  $('#modeUsb').classList.toggle('active', m === 'usb');
+  const isSim = (m === 'sim');
+  $('#simPane').classList.toggle('hidden', !isSim);
+  $('#vsplit').classList.toggle('hidden', !isSim);
+  cm.refresh();
+  updateUi();
+}
+$('#modeSim').onclick = () => setTargetMode('sim');
+$('#modeUsb').onclick = () => setTargetMode('usb');
+
+/* ---------- Web Serial (Fysieke USB-Pico) ---------- */
+let port = null, writer = null, reader = null, connected = false, capture = false, rx = '', waiter = null;
+let inSession = false, progRunning = false, lock = Promise.resolve(), machineInfo = '';
+const rxDec = new TextDecoder();
+
+function onData(text) {
+  if (capture) { rx += text; if (waiter) waiter(); }
+  else termWrite(text);
+}
+async function readLoop() {
+  const rd = port.readable.getReader(); reader = rd;
+  try { for (;;) { const { value, done } = await rd.read(); if (done) break; if (value) onData(rxDec.decode(value, { stream: true })); } }
+  catch (e) {}
+  finally { try { rd.releaseLock(); } catch {} }
+  if (connected) handleLost();
+}
+function handleLost() {
+  out('Verbinding met de USB-Pico is verbroken.', 'err');
+  cleanupConn();
+}
+function cleanupConn() {
+  connected = false; capture = false; inSession = false; progRunning = false; waiter = null; rx = '';
+  try { writer && writer.releaseLock(); } catch {}
+  writer = null; reader = null; port = null; roots.pico.cache = null; lock = Promise.resolve();
+  updateUi(); renderTree();
+}
+async function sendBytes(b) { if (!writer) throw new Error('Niet verbonden met de USB-Pico'); await writer.write(b); }
+const send = s => sendBytes(enc.encode(s));
+
+function readUntil(marker, { timeout = 5000, onChunk } = {}) {
+  return new Promise((resolve, reject) => {
+    let sent = 0, timer = null;
+    const done = fn => { clearTimeout(timer); waiter = null; fn(); };
+    if (timeout) timer = setTimeout(() => done(() => reject(new Error('Geen antwoord van de Pico (time-out)'))), timeout);
+    const check = () => {
+      const i = rx.indexOf(marker);
+      if (i >= 0) {
+        const o = rx.slice(0, i); rx = rx.slice(i + marker.length);
+        if (onChunk && o.length > sent) onChunk(o.slice(sent));
+        return done(() => resolve(o));
+      }
+      if (onChunk) { const safe = rx.length - (marker.length - 1); if (safe > sent) { onChunk(rx.slice(sent, safe)); sent = safe; } }
+    };
+    waiter = check; check();
+  });
+}
+async function enterRaw() {
+  capture = true; rx = '';
+  await send('\x03\x03'); await sleep(150); rx = '';
+  await send('\x01');
+  try { await readUntil('raw REPL; CTRL-B to exit\r\n>', { timeout: 4000 }); }
+  catch { capture = false; throw new Error('Geen MicroPython-REPL gevonden. Staat MicroPython op de Pico?'); }
+}
+async function exitRaw() {
+  try { await send('\x02'); await readUntil('>>> ', { timeout: 2500 }); } catch {}
+  capture = false; rx = '';
+}
+async function rawExec(code, { onOut, timeout = 20000 } = {}) {
+  const b = enc.encode(code);
+  for (let i = 0; i < b.length; i += 256) { await sendBytes(b.slice(i, i + 256)); await sleep(8); }
+  await send('\x04');
+  await readUntil('OK', { timeout: 5000 });
+  const o = await readUntil('\x04', { timeout: onOut ? 0 : timeout, onChunk: onOut });
+  const e = await readUntil('\x04', { timeout: 5000 });
+  await readUntil('>', { timeout: 5000 });
+  return { out: o, err: e };
+}
+async function execOrThrow(code, opts) {
+  const r = await rawExec(code, opts);
+  if (r.err.trim()) throw new Error(r.err.replace(/\r/g, '').trim().split('\n').slice(-1)[0]);
+  return r.out;
+}
+function session(fn) {
+  if (!connected) return Promise.reject(new Error('Niet verbonden met de USB-Pico. Klik op 🔌 Verbinden.'));
+  const run = lock.then(async () => {
+    inSession = true;
+    try { await enterRaw(); return await fn(); }
+    finally { try { await exitRaw(); } catch {} inSession = false; }
+  });
+  lock = run.catch(() => {});
+  return run;
+}
+async function connect(all) {
+  if (!navigator.serial) { out('Deze browser ondersteunt Web Serial niet. Gebruik Chrome of Edge op een computer.', 'err'); return; }
+  try {
+    port = await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x2E8A }] });
+    await port.open({ baudRate: 115200 });
+  } catch (e) {
+    port = null;
+    if (e.name === 'NotFoundError') out('Geen Pico gekozen. (Shift+klik op Verbinden toont alle seriële poorten.)', 'sys');
+    else out('Verbinden mislukt: ' + e.message + '\nSluit andere programma\'s die de Pico gebruiken (Thonny, andere tabbladen).', 'err');
+    return;
+  }
+  writer = port.writable.getWriter(); connected = true; capture = false;
+  readLoop(); updateUi();
+  setStatus('verbinden…');
+  try {
+    await send('\x03\x03'); await sleep(250);
+    machineInfo = (await session(() => execOrThrow("import os\nu=os.uname()\nprint(u.machine+' | MicroPython '+u.release)"))).trim();
+    out('USB-Pico verbonden: ' + machineInfo, 'ok');
+    setTargetMode('usb');
+    termWrite('>>> ');
+  } catch (e) { out(e.message, 'err'); }
+  await renderTree(); updateUi();
+}
+async function disconnect() {
+  const p = port; connected = false;
+  try { reader && await reader.cancel(); } catch {}
+  try { writer && writer.releaseLock(); } catch {}
+  try { p && await p.close(); } catch {}
+  out('USB-Pico losgekoppeld.', 'sys');
+  cleanupConn();
+}
+navigator.serial && navigator.serial.addEventListener('disconnect', e => { if (e.target === port && connected) handleLost(); });
+$('#btnConn').onclick = e => connected ? disconnect() : connect(e.shiftKey);
+
+/* ---------- Bestandssystemen (Browser, PC-map, Simulator /lib, USB-Pico) ---------- */
+const local = (() => {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem('picoklas_v2')); } catch {}
+  if (!st || !st.files) st = { files: { '/main.py': STARTER }, dirs: ['/lib'] };
+  const save = () => { try { localStorage.setItem('picoklas_v2', JSON.stringify(st)); } catch (e) { out('Opslaan in browser mislukt: ' + e.message, 'err'); } };
+  const mk = p => { if (p !== '/' && !st.dirs.includes(p)) { mk(dirname(p)); st.dirs.push(p); } };
+  return {
+    label: () => '📁 Mijn project (browser)',
+    getAllFiles: () => st.files,
+    replaceAllFiles(newFiles) {
+      st.files = {};
+      st.dirs = ['/lib'];
+      for (const [k, v] of Object.entries(newFiles || {})) {
+        const clean = norm(k);
+        st.files[clean] = String(v);
+        mk(dirname(clean));
+      }
+      if (!st.files['/main.py']) st.files['/main.py'] = STARTER;
+      save();
+    },
+    async list(p) {
+      p = norm(p); const pre = p === '/' ? '/' : p + '/'; const m = new Map();
+      for (const f of Object.keys(st.files)) if (f.startsWith(pre)) {
+        const rest = f.slice(pre.length), i = rest.indexOf('/');
+        if (i < 0) m.set(rest, { name: rest, dir: false, size: st.files[f].length }); else m.set(rest.slice(0, i), { name: rest.slice(0, i), dir: true, size: 0 });
+      }
+      for (const d of st.dirs) if (d.startsWith(pre)) { const n = d.slice(pre.length).split('/')[0]; if (n) m.set(n, { name: n, dir: true, size: 0 }); }
+      return [...m.values()];
+    },
+    async readBytes(p) { const t = st.files[norm(p)]; if (t === undefined) throw new Error('Bestand niet gevonden'); return enc.encode(t); },
+    async writeBytes(p, b) { p = norm(p); st.files[p] = dec8.decode(b); mk(dirname(p)); save(); },
+    async mkdir(p) { mk(norm(p)); save(); },
+    async remove(p) {
+      p = norm(p); delete st.files[p];
+      for (const f of Object.keys(st.files)) if (f.startsWith(p + '/')) delete st.files[f];
+      st.dirs = st.dirs.filter(d => d !== p && !d.startsWith(p + '/')); save();
+    },
+    async rename(a, b) {
+      a = norm(a); b = norm(b);
+      for (const f of Object.keys(st.files)) if (f === a || f.startsWith(a + '/')) { st.files[b + f.slice(a.length)] = st.files[f]; delete st.files[f]; }
+      st.dirs = st.dirs.map(d => (d === a || d.startsWith(a + '/')) ? b + d.slice(a.length) : d);
+      mk(dirname(b)); save();
+    }
+  };
+})();
+
+const simlib = (() => {
+  const files = {};
+  for (const [k, v] of Object.entries(EMBEDDED_LIBS)) files['/' + k] = v;
+  return {
+    label: () => '📚 Bibliotheken (/lib)',
+    getAll: () => files,
+    async list(p) {
+      if (norm(p) !== '/') return [];
+      return Object.keys(files).map(k => ({ name: k.slice(1), dir: false, size: files[k].length }));
+    },
+    async readBytes(p) { const t = files[norm(p)]; if (t === undefined) throw new Error('Bibliotheek niet gevonden'); return enc.encode(t); },
+    async writeBytes(p, b) { files[norm(p)] = dec8.decode(b); },
+    async mkdir() {},
+    async remove(p) { delete files[norm(p)]; },
+    async rename(a, b) { files[norm(b)] = files[norm(a)]; delete files[norm(a)]; }
+  };
+})();
+
+const pc = {
+  handle: null,
+  label() { return '💻 ' + (this.handle ? this.handle.name : '') + ' (pc)'; },
+  async getDir(p, create) { let h = this.handle; for (const s of norm(p).split('/').filter(Boolean)) h = await h.getDirectoryHandle(s, { create: !!create }); return h; },
+  async list(p) { const d = await this.getDir(p); const r = []; for await (const [n, h] of d.entries()) r.push({ name: n, dir: h.kind === 'directory', size: 0 }); return r; },
+  async readBytes(p) { const d = await this.getDir(dirname(p)); const f = await (await d.getFileHandle(basename(p))).getFile(); return new Uint8Array(await f.arrayBuffer()); },
+  async writeBytes(p, b) { const d = await this.getDir(dirname(p), true); const fh = await d.getFileHandle(basename(p), { create: true }); const w = await fh.createWritable(); await w.write(b); await w.close(); },
+  async mkdir(p) { await this.getDir(p, true); },
+  async remove(p) { const d = await this.getDir(dirname(p)); await d.removeEntry(basename(p), { recursive: true }); },
+  async rename(a, b) { await copyTree(this, a, this, b); await this.remove(a); }
+};
+
+const LIST_PY = `import os
+try:
+    import json
+except ImportError:
+    import ujson as json
+def _w(p, d):
+    o = []
+    for e in os.ilistdir(p):
+        n = e[0]
+        fp = p.rstrip('/') + '/' + n
+        if e[1] == 0x4000:
+            o.append([n, 1, 0, _w(fp, d + 1) if d < 4 else []])
+        else:
+            o.append([n, 0, e[3] if len(e) > 3 else 0, None])
+    return o
+print(json.dumps(_w('/', 0)))
+`;
+const pyStr = s => JSON.stringify(s);
+const hex = b => { let s = ''; for (const x of b) s += (x < 16 ? '0' : '') + x.toString(16); return s; };
+const unhex = h => { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; };
+async function picoMkdirs(p) {
+  const parts = norm(p).split('/').filter(Boolean); let cur = '';
+  let code = 'import os\n';
+  for (const s of parts) { cur += '/' + s; code += 'try:\n    os.mkdir(' + pyStr(cur) + ')\nexcept OSError:\n    pass\n'; }
+  if (parts.length) await execOrThrow(code);
+}
+async function picoWriteRaw(path, bytes) {
+  await picoMkdirs(dirname(path));
+  await execOrThrow('import ubinascii\nf=open(' + pyStr(path) + ',"wb")');
+  try {
+    for (let i = 0; i < bytes.length; i += 1000) await execOrThrow('f.write(ubinascii.unhexlify("' + hex(bytes.slice(i, i + 1000)) + '"))');
+  } finally { await execOrThrow('f.close()'); }
+}
+const pico = {
+  cache: null,
+  label: () => '🍓 USB-Pico' + (machineInfo ? ' (' + machineInfo.split('|')[0].trim() + ')' : ''),
+  async tree() {
+    if (progRunning) throw new Error('Pico is bezig met een programma');
+    if (!this.cache) this.cache = JSON.parse((await session(() => execOrThrow(LIST_PY))).trim());
+    return this.cache;
+  },
+  async list(p) {
+    let node = await this.tree();
+    for (const seg of norm(p).split('/').filter(Boolean)) { const e = node.find(x => x[0] === seg && x[1]); if (!e) return []; node = e[3] || []; }
+    return node.map(e => ({ name: e[0], dir: !!e[1], size: e[2] }));
+  },
+  async readBytes(p) {
+    const h = await session(() => execOrThrow('import ubinascii\nf=open(' + pyStr(norm(p)) + ',"rb")\nwhile True:\n    b=f.read(512)\n    if not b:\n        break\n    print(ubinascii.hexlify(b).decode())\nf.close()', { timeout: 60000 }));
+    return unhex(h.replace(/\s+/g, ''));
+  },
+  async writeBytes(p, b) { await session(() => picoWriteRaw(norm(p), b)); this.cache = null; },
+  async writeMany(files) { await session(async () => { for (const f of files) await picoWriteRaw(f.path, f.bytes); }); this.cache = null; },
+  async mkdir(p) { await session(() => picoMkdirs(norm(p))); this.cache = null; },
+  async remove(p) {
+    p = norm(p); if (p === '/') throw new Error('Hoofdmap kun je niet verwijderen');
+    await session(() => execOrThrow('import os\ndef _rm(p):\n    try:\n        os.listdir(p)\n    except OSError:\n        os.remove(p)\n        return\n    for n in os.listdir(p):\n        _rm(p + "/" + n)\n    os.rmdir(p)\n_rm(' + pyStr(p) + ')'));
+    this.cache = null;
+  },
+  async rename(a, b) { await session(async () => { await picoMkdirs(dirname(b)); await execOrThrow('import os\nos.rename(' + pyStr(norm(a)) + ',' + pyStr(norm(b)) + ')'); }); this.cache = null; }
+};
+
+const roots = { local, simlib, pc, pico };
+
+async function isDirOf(rk, p) {
+  p = norm(p); if (p === '/') return true;
+  const e = (await roots[rk].list(dirname(p))).find(x => x.name === basename(p));
+  return !!(e && e.dir);
+}
+async function existsIn(rk, p) {
+  p = norm(p); if (p === '/') return true;
+  try { return (await roots[rk].list(dirname(p))).some(x => x.name === basename(p)); } catch { return false; }
+}
+async function copyTree(srcRoot, sp, dstRoot, dp) {
+  const rk = Object.keys(roots).find(k => roots[k] === srcRoot);
+  if (await isDirOf(rk, sp)) {
+    await dstRoot.mkdir(dp);
+    for (const e of await srcRoot.list(sp)) await copyTree(srcRoot, joinp(sp, e.name), dstRoot, joinp(dp, e.name));
+  } else await dstRoot.writeBytes(dp, await srcRoot.readBytes(sp));
+}
+
+/* ---------- Bestandsboom & Tabs ---------- */
+let sel = 'local:/', current = null, renderSeq = 0;
+const expanded = new Set(['local:/', 'pico:/', 'pc:/']);
+const docs = new Map();
+
+async function renderTree() {
+  const my = ++renderSeq; const frag = document.createDocumentFragment();
+  const order = ['local', 'simlib']; if (pc.handle) order.push('pc'); if (connected) order.push('pico');
+  for (const rk of order) await addNode(frag, rk, '/', 0, true, true);
+  if (my === renderSeq) $('#tree').replaceChildren(frag);
+}
+async function addNode(c, rk, p, depth, dir, isRoot) {
+  const id = mkId(rk, p), row = document.createElement('div');
+  row.className = 'row' + (isRoot ? ' root ' + rk : '') + (id === sel ? ' sel' : '') + (id === current ? ' cur' : '');
+  row.style.paddingLeft = (8 + depth * 13) + 'px';
+  const tw = document.createElement('span'); tw.className = 'tw'; tw.textContent = dir ? (expanded.has(id) ? '▾' : '▸') : '';
+  row.append(tw, isRoot ? roots[rk].label() : (dir ? '📁 ' : '📄 ') + basename(p));
+  row.onclick = async () => {
+    sel = id;
+    if (dir) { expanded.has(id) ? expanded.delete(id) : expanded.add(id); await renderTree(); }
+    else await openFile(id);
+  };
+  c.appendChild(row);
+  if (dir && expanded.has(id)) {
+    let es;
+    try { es = await roots[rk].list(p); }
+    catch (e) { const r = document.createElement('div'); r.className = 'row errrow'; r.style.paddingLeft = (22 + depth * 13) + 'px'; r.textContent = '⚠ ' + e.message; c.appendChild(r); return; }
+    es.sort((a, b) => a.dir === b.dir ? a.name.localeCompare(b.name) : (a.dir ? -1 : 1));
+    for (const e of es) await addNode(c, rk, joinp(p, e.name), depth + 1, e.dir, false);
+  }
+}
+const targetDir = async () => { const { rk, path } = parseId(sel); return { rk: rk === 'simlib' ? 'local' : rk, path: (rk !== 'simlib' && await isDirOf(rk, path)) ? path : (rk === 'simlib' ? '/' : dirname(path)) }; };
+
+async function openFile(id) {
+  if (!docs.has(id)) {
+    const { rk, path } = parseId(id);
+    let bytes;
+    try { setStatus('bestand laden…'); bytes = await roots[rk].readBytes(path); }
+    catch (e) { out('Openen mislukt: ' + e.message, 'err'); updateUi(); return; }
+    updateUi();
+    if (bytes.length > 400000) { out('Dit bestand is te groot om te openen.', 'err'); return; }
+    if (bytes.includes(0)) { out('Binaire bestanden (.mpy) kun je niet bewerken in de editor.', 'err'); return; }
+    docs.set(id, new CodeMirror.Doc(dec8.decode(bytes), /\.py$/.test(path) ? 'python' : 'text/plain'));
+  }
+  switchTo(id);
+}
+function switchTo(id) { current = id; cm.swapDoc(docs.get(id)); renderTabs(); renderTree(); cm.focus(); }
+function renderTabs() {
+  const t = $('#tabs'); t.innerHTML = '';
+  for (const [id, d] of docs) {
+    const { rk, path } = parseId(id);
+    const el = document.createElement('div'); el.className = 'tab' + (id === current ? ' on' : ''); el.onclick = () => switchTo(id);
+    const name = document.createElement('span'); name.textContent = basename(path);
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = d.isClean() ? '' : '●';
+    el.append(name);
+    if (rk === 'pico') { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'Pico'; el.append(b); }
+    if (rk === 'simlib') { const b = document.createElement('span'); b.className = 'badge lib'; b.textContent = '/lib'; el.append(b); }
+    const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.onclick = ev => { ev.stopPropagation(); closeTab(id); };
+    el.append(dot, x); t.appendChild(el);
+  }
+}
+function closeTab(id) {
+  const d = docs.get(id);
+  if (d && !d.isClean() && !confirm('Niet-opgeslagen wijzigingen in ' + basename(parseId(id).path) + ' weggooien?')) return;
+  docs.delete(id);
+  if (current === id) {
+    const next = [...docs.keys()].pop();
+    if (next) switchTo(next); else { current = null; cm.swapDoc(new CodeMirror.Doc('', 'python')); renderTabs(); renderTree(); }
+  } else renderTabs();
+}
+async function saveAll() {
+  for (const [id, d] of docs) {
+    if (d.isClean()) continue;
+    const { rk, path } = parseId(id);
+    try {
+      setStatus('opslaan…'); await roots[rk].writeBytes(path, enc.encode(d.getValue())); d.markClean();
+      if (rk === 'pico') out('Opgeslagen op de USB-Pico: ' + path, 'sys');
+    } catch (e) { out('Opslaan mislukt (' + basename(path) + '): ' + e.message, 'err'); }
+  }
+  updateUi(); renderTabs(); renderTree();
+}
+
+/* ---------- Bestandsacties ---------- */
+const undoStack = [];
+const pushUndo = (label, fn) => { undoStack.push({ label, fn }); if (undoStack.length > 30) undoStack.shift(); };
+async function snapshot(rk, p) {
+  if (await isDirOf(rk, p)) { const kids = []; for (const e of await roots[rk].list(p)) kids.push([e.name, await snapshot(rk, joinp(p, e.name))]); return { dir: true, kids }; }
+  return { data: await roots[rk].readBytes(p) };
+}
+async function restoreSnap(rk, p, s) {
+  if (s.dir) { await roots[rk].mkdir(p); for (const [n, k] of s.kids) await restoreSnap(rk, joinp(p, n), k); }
+  else await roots[rk].writeBytes(p, s.data);
+}
+function dropDocs(rk, p) {
+  for (const id of [...docs.keys()]) { const q = parseId(id); if (q.rk === rk && (q.path === p || q.path.startsWith(p + '/'))) { docs.get(id).markClean(); closeTab(id); } }
+}
+async function guard(fn) {
+  try { setStatus('bezig…'); await fn(); } catch (e) { out(e.message, 'err'); }
+  updateUi(); renderTabs(); await renderTree();
+}
+$('#bNewFile').onclick = () => guard(async () => {
+  const n = prompt('Naam van het nieuwe bestand (bv. oefening1.py):'); if (!n) return;
+  const { rk, path } = await targetDir(), p = joinp(path, n);
+  if (await existsIn(rk, p)) { alert('Bestaat al.'); return; }
+  await roots[rk].writeBytes(p, new Uint8Array(0)); expanded.add(mkId(rk, path)); sel = mkId(rk, p);
+  pushUndo('nieuw bestand ' + n, async () => { dropDocs(rk, p); await roots[rk].remove(p); });
+  await openFile(sel);
+});
+$('#bNewDir').onclick = () => guard(async () => {
+  const n = prompt('Naam van de nieuwe map:'); if (!n) return;
+  const { rk, path } = await targetDir(), p = joinp(path, n);
+  if (await existsIn(rk, p)) { alert('Bestaat al.'); return; }
+  await roots[rk].mkdir(p); expanded.add(mkId(rk, path)); expanded.add(mkId(rk, p));
+  pushUndo('nieuwe map ' + n, async () => { await roots[rk].remove(p); });
+});
+$('#bRename').onclick = () => guard(async () => {
+  const { rk, path } = parseId(sel); if (path === '/' || rk === 'simlib') return;
+  const n = prompt('Nieuwe naam:', basename(path)); if (!n || n === basename(path)) return;
+  const np = joinp(dirname(path), n); if (await existsIn(rk, np)) { alert('Bestaat al.'); return; }
+  await saveAll(); dropDocs(rk, path);
+  await roots[rk].rename(path, np); sel = mkId(rk, np);
+  pushUndo('hernoemd ' + basename(path), async () => { dropDocs(rk, np); await roots[rk].rename(np, path); });
+});
+$('#bDel').onclick = () => guard(async () => {
+  const { rk, path } = parseId(sel); if (path === '/' || rk === 'simlib') return;
+  if (!confirm('"' + basename(path) + '" verwijderen?')) return;
+  await saveAll();
+  const s = await snapshot(rk, path); dropDocs(rk, path); await roots[rk].remove(path);
+  pushUndo('verwijderd: ' + basename(path), async () => { await restoreSnap(rk, path, s); });
+  sel = mkId(rk, '/');
+});
+$('#bUndoF').onclick = () => guard(async () => {
+  const u = undoStack.pop(); if (!u) { out('Geen bestandsactie om ongedaan te maken.', 'sys'); return; }
+  await u.fn(); out('Ongedaan gemaakt: ' + u.label, 'sys');
+});
+$('#bUp').onclick = () => $('#upload').click();
+$('#upload').onchange = e => { const files = [...e.target.files]; e.target.value = ''; guard(async () => {
+  const { rk, path } = await targetDir();
+  for (const f of files) await roots[rk].writeBytes(joinp(path, f.name), new Uint8Array(await f.arrayBuffer()));
+  expanded.add(mkId(rk, path)); out(files.length + ' bestand(en) geüpload.', 'sys');
+}); };
+$('#bRef').onclick = () => guard(async () => { roots.pico.cache = null; });
+async function copySel(dest) {
+  const { rk, path } = parseId(sel);
+  if (rk === dest) { out('Selecteer eerst een bestand aan de andere kant.', 'sys'); return; }
+  if (dest === 'local' && rk !== 'pico') { out('Selecteer een bestand op de USB-Pico.', 'sys'); return; }
+  if (path === '/' && !confirm('Alles kopiëren?')) return;
+  await saveAll();
+  const dstPath = rk === 'simlib' ? joinp('/lib', basename(path)) : path;
+  out('Kopiëren: ' + basename(path) + ' → ' + roots[dest].label() + dstPath, 'sys');
+  await copyTree(roots[rk], path, roots[dest], dstPath);
+  expanded.add(mkId(dest, '/')); out('✔ Gekopieerd.', 'ok');
+}
+$('#bToPico').onclick = () => guard(() => copySel('pico'));
+$('#bFromPico').onclick = () => guard(() => copySel('local'));
+$('#bLibsToPico').onclick = () => guard(async () => {
+  const all = simlib.getAll();
+  const list = Object.entries(all).map(([k, v]) => ({ path: '/lib' + k, bytes: enc.encode(v) }));
+  out('Kopiëren van ' + list.length + ' Grove-bibliotheken naar /lib op de USB-Pico…', 'sys');
+  await pico.writeMany(list);
+  out('✔ Alle Grove-bibliotheken staan nu in /lib op de USB-Pico!', 'ok');
+});
+$('#btnMain').onclick = () => guard(async () => {
+  if (await existsIn('pico', '/main.py') && !confirm('/main.py op de USB-Pico overschrijven?')) return;
+  await roots.pico.writeBytes('/main.py', enc.encode(cm.getValue()));
+  out('✔ Code opgeslagen als /main.py op de USB-Pico.', 'ok');
+});
+$('#btnSave').onclick = () => saveAll();
+$('#btnPc').onclick = async () => {
+  if (!window.showDirectoryPicker) { out('Deze browser kan geen pc-map koppelen. Gebruik Chrome of Edge.', 'err'); return; }
+  try {
+    pc.handle = await showDirectoryPicker({ mode: 'readwrite' }); expanded.add('pc:/'); sel = 'pc:/';
+    out('Map "' + pc.handle.name + '" gekoppeld.', 'sys'); await renderTree();
+  } catch (e) { if (e.name !== 'AbortError') out('Koppelen mislukt: ' + e.message, 'err'); }
+};
+
+/* ==========================================================================
+   GROVE SHIELD FOR PI PICO v1.0 & HARDWARE SIMULATOR
+   ========================================================================== */
+
+const SHIELD_PORTS = [
+  { id: 'UART0',side: 'left', x: 18,  y: 66,  type: 'uart',    pins: [0, 1],     sub: 'GP0 / GP1' },
+  { id: 'UART1',side: 'left', x: 18,  y: 120, type: 'uart',    pins: [4, 5],     sub: 'GP4 / GP5' },
+  { id: 'D16',  side: 'left', x: 18,  y: 174, type: 'digital', pins: [16, 17],   sub: 'GP16 / GP17' },
+  { id: 'D18',  side: 'left', x: 18,  y: 228, type: 'digital', pins: [18, 19],   sub: 'GP18 / GP19' },
+  { id: 'D20',  side: 'left', x: 18,  y: 282, type: 'digital', pins: [20, 21],   sub: 'GP20 / GP21' },
+  { id: 'I2C0', side: 'right',x: 424, y: 66,  type: 'i2c',     pins: [8, 9],     sub: 'GP8 (SDA) / GP9 (SCL)' },
+  { id: 'I2C1', side: 'right',x: 424, y: 120, type: 'i2c',     pins: [6, 7],     sub: 'GP6 (SDA) / GP7 (SCL)' },
+  { id: 'A0',   side: 'right',x: 424, y: 174, type: 'analog',  pins: [26, 27],   sub: 'GP26' },
+  { id: 'A1',   side: 'right',x: 424, y: 228, type: 'analog',  pins: [27, 26],   sub: 'GP27 / GP26' },
+  { id: 'A2',   side: 'right',x: 424, y: 282, type: 'analog',  pins: [28, 27],   sub: 'GP28 / GP27' }
+];
+
+const COMPONENTS = [
+  { id: 'led_red',   name: 'Grove LED - rood',          icon: '🔴', accept: 'digital', short: 'LED Rood' },
+  { id: 'led_blue',  name: 'Grove LED - blauw',         icon: '🔵', accept: 'digital', short: 'LED Blauw' },
+  { id: 'led_green', name: 'Grove LED - groen',         icon: '🟢', accept: 'digital', short: 'LED Groen' },
+  { id: 'btn_single',name: 'Grove drukknop',            icon: '🔘', accept: 'digital', short: 'Drukknop' },
+  { id: 'btn_dual',  name: 'Grove dubbele drukknop',    icon: '🎛', accept: 'digital', short: 'Dubbele knop' },
+  { id: 'buzzer',    name: 'Grove zoemer',              icon: '🔊', accept: 'digital', short: 'Zoemer' },
+  { id: 'dht11',     name: 'Grove DHT11 temp & vocht',  icon: '🌡', accept: 'digital', short: 'DHT11' },
+  { id: 'dht20',     name: 'Grove DHT20 I2C temp/vocht', icon: '🌡', accept: 'i2c',    short: 'DHT20 (0x38)' },
+  { id: 'bmp280',    name: 'Grove BMP280 druk/temp',     icon: '🌤', accept: 'i2c',    short: 'BMP280 (0x77)' },
+  { id: 'bme280',    name: 'Grove BME280 druk/temp/vocht', icon: '🌤', accept: 'i2c',  short: 'BME280 (0x76)' },
+  { id: 'pot',       name: 'Grove potentiometer',       icon: '🎚', accept: 'analog',  short: 'Potmeter' },
+  { id: 'relay',     name: 'Grove relais',              icon: '⚡', accept: 'digital', short: 'Relais' },
+  { id: 'lcd',       name: 'Grove I2C LCD-scherm',      icon: '📟', accept: 'i2c',     short: 'LCD1602 RGB' },
+  { id: 'scd30',     name: 'Grove SCD30 CO2/temp/vocht', icon: '🫁', accept: 'i2c',     short: 'SCD30 (0x61)' },
+  { id: 'sgp30',     name: 'Grove SGP30 VOC/CO2eq',      icon: '🌫', accept: 'i2c',     short: 'SGP30 (0x58)' },
+  { id: 'pot2',      name: 'Grove potentiometer 2',      icon: '🎚', accept: 'analog',  short: 'Potmeter 2' }
+];
+
+const hw = {
+  wiring: {
+    led_red: null, led_blue: null, led_green: null,
+    btn_single: null, btn_dual: null, buzzer: null,
+    dht11: null, dht20: null, bmp280: null, bme280: null, pot: null, pot2: null, relay: null, lcd: null, scd30: null, sgp30: null
+  },
+  hideUnwired: true,
+  selectedPort: null,
+  selectedComp: null,
+  pinOut: new Map(),
+  pinPwm: new Map(),
+  btn1: false,
+  dual1: false,
+  dual2: false,
+  potRaw: 32768,
+  pot2Raw: 32768,
+  coreTemp: 22.0,
+  dhtTemp: 21.5,
+  dhtHum: 48.0,
+  bmeTemp: 22.0,
+  bmePress: 1013.2,
+  bmeHum: 45.0,
+  bmpTemp: 22.0,
+  bmpPress: 1013.2,
+  dht11Temp: 21.0,
+  dht11Hum: 45.0,
+  scd30Co2: 420.0,
+  scd30Temp: 22.0,
+  scd30Hum: 45.0,
+  sgp30Tvoc: 0,
+  sgp30Co2eq: 400,
+  scd30LastCmd: null,
+  lcdLines: ['                ', '                '],
+  lcdCursor: [0, 0],
+  lcdDisplayOn: true,
+  lcdRgb: [130, 210, 255],
+  muted: false,
+  lastRelayState: 0
+};
+
+function portById(id) { return SHIELD_PORTS.find(p => p.id === id); }
+function compById(id) { return COMPONENTS.find(c => c.id === id); }
+function compsOnPort(portId) { return COMPONENTS.filter(c => hw.wiring[c.id] === portId); }
+
+function isPortCompatible(comp, port) {
+  if (!comp || !port) return false;
+  if (comp.accept === 'i2c') return port.type === 'i2c';
+  if (comp.accept === 'analog') return port.type === 'analog';
+  if (comp.accept === 'digital') return port.type === 'digital';
+  return false;
+}
+
+function connectCompToPort(compId, portId) {
+  const comp = compById(compId);
+  const port = portById(portId);
+  if (!comp || !port) return;
+
+  if (port.type !== 'i2c') {
+    for (const other of COMPONENTS) {
+      if (other.id !== compId && hw.wiring[other.id] === portId) {
+        hw.wiring[other.id] = null;
+      }
+    }
+  }
+  hw.wiring[compId] = portId;
+  hw.selectedPort = null;
+  hw.selectedComp = null;
+  syncCoreTempUI();
+  renderSimulator();
+}
+
+function disconnectComp(compId) {
+  hw.wiring[compId] = null;
+  renderSimulator();
+}
+
+function clickShieldPort(portId) {
+  if (hw.selectedComp) {
+    connectCompToPort(hw.selectedComp, portId);
+    return;
+  }
+  hw.selectedPort = (hw.selectedPort === portId) ? null : portId;
+  renderSimulator();
+}
+
+function clickCompSelect(compId) {
+  if (hw.selectedPort) {
+    connectCompToPort(compId, hw.selectedPort);
+    return;
+  }
+  hw.selectedComp = (hw.selectedComp === compId) ? null : compId;
+  renderSimulator();
+}
+
+function renderWireBanner() {
+  const b = $('#wireBanner');
+  b.className = '';
+  if (hw.selectedPort) {
+    const p = portById(hw.selectedPort);
+    b.classList.add('port-mode');
+    b.innerHTML = `<span>🟢 Poort <strong>${p.id}</strong> (${p.sub}) geselecteerd — klik op <b>📌 Hierheen</b> bij een onderdeel${hw.hideUnwired ? ' (niet-aangesloten onderdelen zijn tijdelijk getoond)' : ''}.</span><button id="btnCancelPick">Annuleren</button>`;
+    $('#btnCancelPick').onclick = () => { hw.selectedPort = null; renderSimulator(); };
+  } else if (hw.selectedComp) {
+    const c = compById(hw.selectedComp);
+    const req = c.accept === 'i2c' ? 'I2C0 of I2C1' : c.accept === 'analog' ? 'A0, A1 of A2' : 'D16, D18 of D20';
+    b.classList.add('comp-mode');
+    b.innerHTML = `<span>🔵 <strong>${c.name}</strong> gekozen — klik op een poort op het bord (aanbevolen: <b>${req}</b>).</span><button id="btnCancelPick">Annuleren</button>`;
+    $('#btnCancelPick').onclick = () => { hw.selectedComp = null; renderSimulator(); };
+  } else {
+    b.innerHTML = `<span>👆 <b>Klik op een Grove-poort</b> op het bord of gebruik <b>👁 Alleen aangesloten</b> om onderdelen te koppelen.</span>`;
+  }
+}
+
+function renderShieldSvg() {
+  const layer = $('#pcbPortsLayer');
+  const selCompObj = hw.selectedComp ? compById(hw.selectedComp) : null;
+  let svg = '';
+
+  for (const p of SHIELD_PORTS) {
+    const attached = compsOnPort(p.id);
+    const isSel = hw.selectedPort === p.id;
+    let cls = 'grove-port';
+    if (isSel) cls += ' selected';
+    if (attached.length) cls += ' connected';
+    if (selCompObj) {
+      cls += isPortCompatible(selCompObj, p) ? ' compat' : ' incompat';
+    }
+
+    const isLeft = p.side === 'left';
+    const boxW = 58, boxH = 38;
+    const labelX = isLeft ? p.x + boxW + 6 : -6;
+    const anchor = isLeft ? 'start' : 'end';
+
+    svg += `<g class="${cls}" data-port="${p.id}" transform="translate(${p.x},${p.y})">`;
+    svg += `<rect class="port-housing" x="0" y="0" width="${boxW}" height="${boxH}" rx="4" fill="#edf2f7" stroke="#94a3b8" stroke-width="1.4"/>`;
+    svg += `<rect x="4" y="4" width="${boxW-8}" height="${boxH-8}" rx="2" fill="#cbd5e1"/>`;
+    for (let i = 0; i < 4; i++) {
+      const py = 8 + i * 6.5;
+      svg += `<rect x="${isLeft ? 8 : boxW - 18}" y="${py}" width="10" height="2.4" rx="1" fill="#d4af37"/>`;
+    }
+    if (attached.length) {
+      const wireColors = ['#facc15', '#f8fafc', '#ef4444', '#1e293b'];
+      for (let i = 0; i < 4; i++) {
+        const wy = 8 + i * 6.5;
+        const wx = isLeft ? -16 : boxW;
+        svg += `<rect x="${wx}" y="${wy}" width="16" height="2.6" fill="${wireColors[i]}"/>`;
+      }
+    }
+    const pinSub = p.sub.replace(/\s*\(ADC[0-2]\)/, '');
+    svg += `<text x="${labelX}" y="14" text-anchor="${anchor}" fill="#ffffff" font-family="Consolas,monospace" font-size="11.5" font-weight="700">${p.id}</text>`;
+    svg += `<text x="${labelX}" y="26.5" text-anchor="${anchor}" fill="#9bc7f5" font-family="Consolas,monospace" font-size="8.2">${pinSub}</text>`;
+
+    if (attached.length) {
+      const badgeText = attached.length === 1 ? attached[0].short : `${attached.length}x I2C`;
+      const bad = attached.some(c => !isPortCompatible(c, p));
+      svg += `<rect x="${isLeft ? labelX : labelX - 78}" y="30" width="78" height="13" rx="3" fill="${bad ? '#92400e' : '#164e63'}" stroke="${bad ? '#f59e0b' : '#38bdf8'}" stroke-width="0.9"/>`;
+      svg += `<text x="${isLeft ? labelX + 39 : labelX - 39}" y="39.5" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="8" font-weight="600">${badgeText}</text>`;
+    }
+    svg += `</g>`;
+  }
+
+  layer.innerHTML = svg;
+  layer.querySelectorAll('.grove-port').forEach(el => {
+    el.addEventListener('click', () => clickShieldPort(el.getAttribute('data-port')));
+  });
+}
+
+function getLedBrightness(gp) {
+  if (hw.pinPwm.has(gp)) {
+    const { duty } = hw.pinPwm.get(gp);
+    return Math.max(0, Math.min(1, duty / 65535));
+  }
+  return hw.pinOut.get(gp) ? 1 : 0;
+}
+
+function renderCompVisual(c) {
+  const portId = hw.wiring[c.id];
+  const port = portId ? portById(portId) : null;
+  const gp0 = port ? port.pins[0] : null;
+  const gp1 = port ? port.pins[1] : null;
+
+  if (c.id === 'led_red' || c.id === 'led_blue' || c.id === 'led_green') {
+    const colorMap = {
+      led_red:   { on: '#ff3b3b', off: '#4a1c1c', glow: 'rgba(255,59,59,.85)' },
+      led_blue:  { on: '#3b9eff', off: '#193554', glow: 'rgba(59,158,255,.85)' },
+      led_green: { on: '#3ee07f', off: '#19472c', glow: 'rgba(62,224,127,.85)' }
+    }[c.id];
+    const br = (port && port.type === 'digital') ? getLedBrightness(gp0) : 0;
+    const bg = br > 0.02 ? colorMap.on : colorMap.off;
+    const shadow = br > 0.02 ? `0 0 ${Math.round(8 + br * 18)}px ${colorMap.glow}` : 'none';
+    return `<div style="display:flex;align-items:center;gap:10px">
+      <div class="led-bulb" style="background:${bg};opacity:${0.35 + br * 0.65};box-shadow:${shadow}"></div>
+      <span class="muted">${port ? `Pin GP${gp0}: ${Math.round(br * 100)}%` : 'Niet aangesloten'}</span>
+    </div>`;
+  }
+
+  if (c.id === 'btn_single') {
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div class="grove-btn-cap ${hw.btn1 ? 'pressed' : ''}" id="visBtnSingle">DRUK</div>
+      <label style="font-size:11.5px;display:flex;align-items:center;gap:4px;cursor:pointer">
+        <input type="checkbox" id="chkBtnSingle" ${hw.btn1 ? 'checked' : ''}> Vastzetten (1)
+      </label>
+    </div>`;
+  }
+
+  if (c.id === 'btn_dual') {
+    return `<div style="display:flex;align-items:center;justify-content:space-around;gap:6px">
+      <div style="text-align:center">
+        <div class="grove-btn-cap ${hw.dual1 ? 'pressed' : ''}" id="visDual1">K1</div>
+        <span class="muted" style="font-size:10px">${port ? 'GP' + gp0 : 'Pin 1'}</span>
+      </div>
+      <div style="text-align:center">
+        <div class="grove-btn-cap b2 ${hw.dual2 ? 'pressed' : ''}" id="visDual2">K2</div>
+        <span class="muted" style="font-size:10px">${port ? 'GP' + gp1 : 'Pin 2'}</span>
+      </div>
+    </div>`;
+  }
+
+  if (c.id === 'buzzer') {
+    let active = false, freq = 0;
+    if (port && port.type === 'digital') {
+      if (hw.pinPwm.has(gp0)) {
+        const p = hw.pinPwm.get(gp0);
+        if (p.duty > 0 && p.freq > 0) { active = true; freq = p.freq; }
+      } else if (hw.pinOut.get(gp0)) {
+        active = true; freq = 880;
+      }
+    }
+    return `<div class="buzzer-ind">
+      <span class="${active ? 'buzzing' : 'muted'}">${active ? `🔔 Zoemt (${freq} Hz)` : '🔇 Stil'}</span>
+      <span class="muted">${port ? 'GP' + gp0 : ''}</span>
+    </div>`;
+  }
+
+  if (c.id === 'dht20') {
+    return `<div class="slider-row"><span>🌡</span><input type="range" id="slDhtT" min="-10" max="50" step="0.5" value="${hw.dhtTemp}"><span class="val">${hw.dhtTemp.toFixed(1)}°C</span></div>
+            <div class="slider-row"><span>💧</span><input type="range" id="slDhtH" min="0" max="100" step="1" value="${hw.dhtHum}"><span class="val">${hw.dhtHum.toFixed(0)}%</span></div>`;
+  }
+
+  if (c.id === 'bmp280') {
+    return `<div class="slider-row"><span>🌡</span><input type="range" id="slBmpT" min="-10" max="50" step="0.5" value="${hw.bmpTemp}"><span class="val">${hw.bmpTemp.toFixed(1)}°C</span></div>
+            <div class="slider-row"><span>⏲</span><input type="range" id="slBmpP" min="950" max="1050" step="0.5" value="${hw.bmpPress}"><span class="val">${hw.bmpPress.toFixed(1)}hPa</span></div>
+            <div class="muted" style="font-size:10.5px">BMP280 meet temperatuur en luchtdruk; geen luchtvochtigheid.</div>`;
+  }
+
+  if (c.id === 'bme280') {
+    return `<div class="slider-row"><span>🌡</span><input type="range" id="slBmeT" min="-10" max="50" step="0.5" value="${hw.bmeTemp}"><span class="val">${hw.bmeTemp.toFixed(1)}°C</span></div>
+            <div class="slider-row"><span>⏲</span><input type="range" id="slBmeP" min="950" max="1050" step="0.5" value="${hw.bmePress}"><span class="val">${hw.bmePress.toFixed(1)}hPa</span></div>
+            <div class="slider-row"><span>💧</span><input type="range" id="slBmeH" min="0" max="100" step="1" value="${hw.bmeHum}"><span class="val">${hw.bmeHum.toFixed(0)}%</span></div>`;
+  }
+
+  if (c.id === 'dht11') {
+    return `<div class="slider-row"><span>🌡</span><input type="range" id="slDht11T" min="0" max="50" step="1" value="${hw.dht11Temp}"><span class="val">${Math.round(hw.dht11Temp)}°C</span></div>
+            <div class="slider-row"><span>💧</span><input type="range" id="slDht11H" min="20" max="90" step="1" value="${hw.dht11Hum}"><span class="val">${Math.round(hw.dht11Hum)}%</span></div>
+            <div class="muted" style="font-size:10.5px">DHT11: temperatuur en luchtvochtigheid via een digitale poort.</div>`;
+  }
+
+  if (c.id === 'pot') {
+    const volt = (hw.potRaw / 65535 * 3.3).toFixed(2);
+    return `<div class="slider-row"><span>🎚</span><input type="range" id="slPot" min="0" max="65535" step="256" value="${hw.potRaw}"><span class="val">${volt}V</span></div>
+            <div class="muted" style="font-size:10.5px;text-align:right">read_u16(): ${hw.potRaw}</div>`;
+  }
+
+  if (c.id === 'pot2') {
+    const volt2 = (hw.pot2Raw / 65535 * 3.3).toFixed(2);
+    return `<div class="slider-row"><span>🎚</span><input type="range" id="slPot2" min="0" max="65535" step="256" value="${hw.pot2Raw}"><span class="val">${volt2}V</span></div>
+            <div class="muted" style="font-size:10.5px;text-align:right">read_u16(): ${hw.pot2Raw}</div>`;
+  }
+
+  if (c.id === 'scd30') {
+    return `<div class="slider-row"><span>🫁</span><input type="range" id="slScd30Co2" min="400" max="10000" step="10" value="${hw.scd30Co2}"><span class="val">${Math.round(hw.scd30Co2)} ppm</span></div>
+            <div class="slider-row"><span>🌡</span><input type="range" id="slScd30T" min="-10" max="50" step="0.5" value="${hw.scd30Temp}"><span class="val">${hw.scd30Temp.toFixed(1)}°C</span></div>
+            <div class="slider-row"><span>💧</span><input type="range" id="slScd30H" min="0" max="100" step="1" value="${hw.scd30Hum}"><span class="val">${Math.round(hw.scd30Hum)}%</span></div>`;
+  }
+
+  if (c.id === 'sgp30') {
+    return `<div class="slider-row"><span>🌫</span><input type="range" id="slSgp30Voc" min="0" max="60000" step="1" value="${hw.sgp30Tvoc}"><span class="val">${Math.round(hw.sgp30Tvoc)} ppb</span></div>
+            <div class="slider-row"><span>🫁</span><input type="range" id="slSgp30Co2" min="400" max="60000" step="10" value="${hw.sgp30Co2eq}"><span class="val">${Math.round(hw.sgp30Co2eq)} ppm</span></div>
+            <div class="muted" style="font-size:10.5px">CO2eq is een VOC-gebaseerde schatting, geen echte CO₂-meting.</div>`;
+  }
+
+  if (c.id === 'relay') {
+    const closed = (port && port.type === 'digital') ? !!hw.pinOut.get(gp0) : false;
+    return `<div class="relay-box">
+      <span class="relay-ind ${closed ? 'closed' : ''}">${closed ? '⚡ AAN (COM→NO)' : '○ UIT (COM→NC)'}</span>
+      <span class="muted">${port ? 'GP' + gp0 : ''}</span>
+    </div>`;
+  }
+
+  if (c.id === 'lcd') {
+    const [r, g, b] = hw.lcdRgb;
+    const bg = hw.lcdDisplayOn ? `rgb(${r},${g},${b})` : '#1d2228';
+    const fg = hw.lcdDisplayOn ? ((r * 0.299 + g * 0.587 + b * 0.114) < 115 ? '#ffffff' : '#0b192c') : '#4a5568';
+    const l0 = (hw.lcdLines[0] || '').padEnd(16, ' ').slice(0, 16);
+    const l1 = (hw.lcdLines[1] || '').padEnd(16, ' ').slice(0, 16);
+    return `<div class="lcd-screen" style="background:${bg};color:${fg}">${escapeHtml(l0)}\n${escapeHtml(l1)}</div>`;
+  }
+  return '';
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderCompGrid() {
+  const grid = $('#compGrid');
+  const wiredComps = COMPONENTS.filter(c => !!hw.wiring[c.id]);
+  const hiddenCount = COMPONENTS.length - wiredComps.length;
+  const showAll = !hw.hideUnwired || !!hw.selectedPort || !!hw.selectedComp;
+  const visibleComps = showAll ? COMPONENTS : wiredComps;
+
+  $('#compTitle').textContent = showAll ? `Alle componenten (${COMPONENTS.length})` : `Aangesloten componenten (${wiredComps.length})`;
+  $('#wiredCountLabel').textContent = hiddenCount > 0 && !showAll
+    ? `${wiredComps.length} aangesloten · ${hiddenCount} verborgen`
+    : `${wiredComps.length} van ${COMPONENTS.length} aangesloten`;
+
+  const btnToggle = $('#btnToggleUnwired');
+  btnToggle.classList.toggle('toggle-on', hw.hideUnwired);
+  btnToggle.textContent = hw.hideUnwired ? '👁 Alle tonen' : '🙈 Verberg losse';
+
+  let html = '';
+  if (!visibleComps.length) {
+    html = `<div class="empty-wired" style="grid-column:1/-1">
+      Geen aangesloten onderdelen. Klik op een poort op het bord of op <b>👁 Alle tonen</b> om een onderdeel aan te sluiten.
+    </div>`;
+  } else {
+    for (const c of visibleComps) {
+      const portId = hw.wiring[c.id];
+      const port = portId ? portById(portId) : null;
+      const compat = port ? isPortCompatible(c, port) : true;
+
+      let cardCls = 'comp-card';
+      if (port) cardCls += compat ? ' wired' : ' warn-port';
+      if (hw.selectedPort) cardCls += ' pick-target';
+      if (hw.selectedComp === c.id) cardCls += ' active-comp';
+
+      const badgeCls = !port ? 'port-badge' : (compat ? 'port-badge on' : 'port-badge bad');
+      const badgeTxt = port ? `🔌 ${port.id}` : 'niet gekoppeld';
+
+      html += `<div class="${cardCls}">
+        <div class="comp-top">
+          <span class="comp-name">${c.icon} ${c.name}</span>
+          <span class="${badgeCls}" data-pick="${c.id}" title="Klik om een poort te kiezen">${badgeTxt}</span>
+        </div>
+        <div class="comp-vis">${renderCompVisual(c)}</div>`;
+
+      if (port && !compat) {
+        const req = c.accept === 'i2c' ? 'I2C0 of I2C1' : c.accept === 'analog' ? 'A0, A1 of A2' : 'D16, D18 of D20';
+        html += `<div class="comp-warn-msg">⚠ Verkeerd poorttype (${port.id}). Sluit dit onderdeel aan op <b>${req}</b>.</div>`;
+      }
+
+      html += `<div class="comp-actions">`;
+      if (hw.selectedPort) {
+        html += `<button class="assign-here" data-assign="${c.id}">📌 Hierheen (${hw.selectedPort})</button>`;
+      } else {
+        html += `<button data-pick="${c.id}">${hw.selectedComp === c.id ? '⏳ Kies poort op bord…' : '🔌 Koppel'}</button>`;
+      }
+      if (port) {
+        html += `<button data-unwire="${c.id}" title="Kabel loskoppelen">✕ Los</button>`;
+      }
+      html += `</div></div>`;
+    }
+  }
+
+  grid.innerHTML = html;
+
+  grid.querySelectorAll('[data-pick]').forEach(el => {
+    el.addEventListener('click', () => clickCompSelect(el.getAttribute('data-pick')));
+  });
+  grid.querySelectorAll('[data-assign]').forEach(el => {
+    el.addEventListener('click', () => connectCompToPort(el.getAttribute('data-assign'), hw.selectedPort));
+  });
+  grid.querySelectorAll('[data-unwire]').forEach(el => {
+    el.addEventListener('click', () => disconnectComp(el.getAttribute('data-unwire')));
+  });
+
+  const visBtnSingle = $('#visBtnSingle');
+  if (visBtnSingle) {
+    const setB1 = v => { hw.btn1 = v; visBtnSingle.classList.toggle('pressed', v); const chk = $('#chkBtnSingle'); if (chk) chk.checked = v; };
+    visBtnSingle.onmousedown = () => setB1(true);
+    visBtnSingle.onmouseup = () => setB1(false);
+    visBtnSingle.onmouseleave = () => { const chk = $('#chkBtnSingle'); if (!chk || !chk.checked) setB1(false); };
+    visBtnSingle.ontouchstart = e => { e.preventDefault(); setB1(true); };
+    visBtnSingle.ontouchend = e => { e.preventDefault(); setB1(false); };
+  }
+  const chkBtnSingle = $('#chkBtnSingle');
+  if (chkBtnSingle) chkBtnSingle.onchange = e => { hw.btn1 = e.target.checked; renderCompGrid(); };
+
+  const visDual1 = $('#visDual1');
+  if (visDual1) {
+    visDual1.onmousedown = () => { hw.dual1 = true; visDual1.classList.add('pressed'); };
+    visDual1.onmouseup = () => { hw.dual1 = false; visDual1.classList.remove('pressed'); };
+    visDual1.onmouseleave = () => { hw.dual1 = false; visDual1.classList.remove('pressed'); };
+  }
+  const visDual2 = $('#visDual2');
+  if (visDual2) {
+    visDual2.onmousedown = () => { hw.dual2 = true; visDual2.classList.add('pressed'); };
+    visDual2.onmouseup = () => { hw.dual2 = false; visDual2.classList.remove('pressed'); };
+    visDual2.onmouseleave = () => { hw.dual2 = false; visDual2.classList.remove('pressed'); };
+  }
+
+  const bindRange = (id, setter) => {
+    const el = $(id);
+    if (!el) return;
+    el.oninput = e => {
+      setter(parseFloat(e.target.value));
+      const valSpan = el.parentElement.querySelector('.val');
+      if (valSpan) {
+        if (id === '#slDhtT' || id === '#slBmeT') valSpan.textContent = parseFloat(e.target.value).toFixed(1) + '°C';
+        else if (id === '#slDhtH' || id === '#slBmeH') valSpan.textContent = parseFloat(e.target.value).toFixed(0) + '%';
+        else if (id === '#slBmeP' || id === '#slBmpP') valSpan.textContent = parseFloat(e.target.value).toFixed(1) + 'hPa';
+        else if (id === '#slBmpT') valSpan.textContent = parseFloat(e.target.value).toFixed(1) + '°C';
+        else if (id === '#slDht11T') valSpan.textContent = parseInt(e.target.value, 10) + '°C';
+        else if (id === '#slDht11H') valSpan.textContent = parseInt(e.target.value, 10) + '%';
+        else if (id === '#slPot' || id === '#slPot2') {
+          valSpan.textContent = (parseFloat(e.target.value) / 65535 * 3.3).toFixed(2) + 'V';
+          const rawLbl = el.parentElement.nextElementSibling;
+          if (rawLbl) rawLbl.textContent = 'read_u16(): ' + parseInt(e.target.value, 10);
+        }
+        else if (id === '#slScd30Co2') valSpan.textContent = parseInt(e.target.value, 10) + ' ppm';
+        else if (id === '#slScd30T') valSpan.textContent = parseFloat(e.target.value).toFixed(1) + '°C';
+        else if (id === '#slScd30H') valSpan.textContent = parseInt(e.target.value, 10) + '%';
+        else if (id === '#slSgp30Voc') valSpan.textContent = parseInt(e.target.value, 10) + ' ppb';
+        else if (id === '#slSgp30Co2') valSpan.textContent = parseInt(e.target.value, 10) + ' ppm';
+      }
+    };
+  };
+  bindRange('#slDhtT', v => hw.dhtTemp = v);
+  bindRange('#slDhtH', v => hw.dhtHum = v);
+  bindRange('#slBmeT', v => hw.bmeTemp = v);
+  bindRange('#slBmeP', v => hw.bmePress = v);
+  bindRange('#slBmeH', v => hw.bmeHum = v);
+  bindRange('#slBmpT', v => hw.bmpTemp = v);
+  bindRange('#slBmpP', v => hw.bmpPress = v);
+  bindRange('#slDht11T', v => hw.dht11Temp = v);
+  bindRange('#slDht11H', v => hw.dht11Hum = v);
+  bindRange('#slPot',  v => hw.potRaw = Math.round(v));
+  bindRange('#slPot2', v => hw.pot2Raw = Math.round(v));
+  bindRange('#slScd30Co2', v => hw.scd30Co2 = v);
+  bindRange('#slScd30T', v => hw.scd30Temp = v);
+  bindRange('#slScd30H', v => hw.scd30Hum = v);
+  bindRange('#slSgp30Voc', v => hw.sgp30Tvoc = v);
+  bindRange('#slSgp30Co2', v => hw.sgp30Co2eq = v);
+
+  const slCore = $('#slCoreTemp');
+  if (slCore) {
+    slCore.oninput = e => {
+      hw.coreTemp = parseFloat(e.target.value);
+      syncCoreTempUI();
+    };
+  }
+  syncCoreTempUI();
+}
+
+function syncCoreTempUI() {
+  const val = Number.isFinite(hw.coreTemp) ? hw.coreTemp : 22.0;
+  const sl = $('#slCoreTemp');
+  const lbl = $('#valCoreTemp');
+  if (sl) sl.value = val;
+  if (lbl) lbl.textContent = val.toFixed(1) + '°C';
+}
+
+function updateOnboardLed() {
+  const led = $('#picoOnboardLed');
+  if (!led) return;
+  const br = getLedBrightness(25);
+  led.setAttribute('fill', br > 0.05 ? '#5fd38d' : '#29523b');
+}
+
+/* ---------- Configuratie & Python-bestand exporteren / importeren ---------- */
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$('#btnDownloadPy').onclick = () => {
+  const activeName = current ? basename(parseId(current).path) : 'main.py';
+  const fname = activeName.endsWith('.py') ? activeName : (activeName + '.py');
+  const blob = new Blob([cm.getValue()], { type: 'text/x-python;charset=utf-8' });
+  downloadBlob(blob, fname);
+  out('⬇ Python-bestand gedownload: "' + fname + '".', 'ok');
+};
+
+function buildConfigPayload(includeProjectFiles) {
+  const cleanWiring = {};
+  for (const c of COMPONENTS) {
+    const p = hw.wiring[c.id];
+    cleanWiring[c.id] = (p && portById(p)) ? p : null;
+  }
+  const payload = {
+    schema: 'pico-klas-grove-config',
+    version: 1,
+    mode: includeProjectFiles ? 'full' : 'hardware-only',
+    savedAt: new Date().toISOString(),
+    simulator: {
+      wiring: cleanWiring,
+      hideUnwired: !!hw.hideUnwired,
+      muted: !!hw.muted,
+      inputs: {
+        btn1: !!hw.btn1,
+        dual1: !!hw.dual1,
+        dual2: !!hw.dual2,
+        potRaw: Number.isFinite(hw.potRaw) ? Math.max(0, Math.min(65535, Math.round(hw.potRaw))) : 32768,
+        pot2Raw: Number.isFinite(hw.pot2Raw) ? Math.max(0, Math.min(65535, Math.round(hw.pot2Raw))) : 32768,
+        scd30Co2: Number.isFinite(hw.scd30Co2) ? hw.scd30Co2 : 420.0,
+        scd30Temp: Number.isFinite(hw.scd30Temp) ? hw.scd30Temp : 22.0,
+        scd30Hum: Number.isFinite(hw.scd30Hum) ? hw.scd30Hum : 45.0,
+        sgp30Tvoc: Number.isFinite(hw.sgp30Tvoc) ? hw.sgp30Tvoc : 0,
+        sgp30Co2eq: Number.isFinite(hw.sgp30Co2eq) ? hw.sgp30Co2eq : 400,
+        coreTemp: Number.isFinite(hw.coreTemp) ? hw.coreTemp : 22.0,
+        dhtTemp: Number.isFinite(hw.dhtTemp) ? hw.dhtTemp : 21.5,
+        dhtHum: Number.isFinite(hw.dhtHum) ? hw.dhtHum : 48.0,
+        bmeTemp: Number.isFinite(hw.bmeTemp) ? hw.bmeTemp : 22.0,
+        bmePress: Number.isFinite(hw.bmePress) ? hw.bmePress : 1013.2,
+        bmeHum: Number.isFinite(hw.bmeHum) ? hw.bmeHum : 45.0,
+        bmpTemp: Number.isFinite(hw.bmpTemp) ? hw.bmpTemp : 22.0,
+        bmpPress: Number.isFinite(hw.bmpPress) ? hw.bmpPress : 1013.2,
+        dht11Temp: Number.isFinite(hw.dht11Temp) ? hw.dht11Temp : 21.0,
+        dht11Hum: Number.isFinite(hw.dht11Hum) ? hw.dht11Hum : 45.0,
+        lcdRgb: Array.isArray(hw.lcdRgb) && hw.lcdRgb.length === 3
+          ? hw.lcdRgb.map(n => Math.max(0, Math.min(255, Math.round(Number(n) || 0))))
+          : [130, 210, 255]
+      }
+    }
+  };
+  if (includeProjectFiles) {
+    payload.projectFiles = { ...local.getAllFiles() };
+  }
+  return payload;
+}
+
+const closeCfgSave = () => $('#cfgSaveBack').classList.remove('open');
+$('#btnSaveCfg').onclick = () => {
+  const checkedMode = document.querySelector('input[name="cfgMode"]:checked');
+  const isFull = checkedMode && checkedMode.value === 'full';
+  $('#cfgFileName').value = isFull ? 'pico-project-compleet.json' : 'pico-hardware-config.json';
+  $('#cfgSaveBack').classList.add('open');
+  $('#cfgFileName').focus();
+  $('#cfgFileName').select();
+};
+document.querySelectorAll('input[name="cfgMode"]').forEach(r => {
+  r.onchange = () => {
+    const inp = $('#cfgFileName');
+    if (r.value === 'full' && inp.value === 'pico-hardware-config.json') inp.value = 'pico-project-compleet.json';
+    if (r.value === 'hw' && inp.value === 'pico-project-compleet.json') inp.value = 'pico-hardware-config.json';
+  };
+});
+$('#cfgSaveClose').onclick = closeCfgSave;
+$('#cfgSaveCancel').onclick = closeCfgSave;
+$('#cfgSaveBack').onclick = e => { if (e.target.id === 'cfgSaveBack') closeCfgSave(); };
+$('#cfgSaveConfirm').onclick = async () => {
+  const checkedMode = document.querySelector('input[name="cfgMode"]:checked');
+  const includeFiles = !!(checkedMode && checkedMode.value === 'full');
+  if (includeFiles) await saveAll();
+  let fname = $('#cfgFileName').value.trim() || (includeFiles ? 'pico-project-compleet.json' : 'pico-hardware-config.json');
+  if (!/\.json$/i.test(fname)) fname += '.json';
+  const payload = buildConfigPayload(includeFiles);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  downloadBlob(blob, fname);
+  closeCfgSave();
+  out('💾 ' + (includeFiles ? 'Compleet project (hardware + Python)' : 'Hardware-configuratie') + ' opgeslagen als "' + fname + '".', 'ok');
+};
+
+async function applyConfigPayload(cfg, filename) {
+  if (!cfg || typeof cfg !== 'object') throw new Error('Ongeldig configuratiebestand.');
+  const sim = cfg.simulator || cfg;
+  if (!sim || typeof sim !== 'object') throw new Error('Geen simulatorconfiguratie gevonden in bestand.');
+
+  for (const c of COMPONENTS) {
+    const p = sim.wiring && typeof sim.wiring === 'object' ? sim.wiring[c.id] : null;
+    hw.wiring[c.id] = (typeof p === 'string' && portById(p)) ? p : null;
+  }
+
+  if (typeof sim.hideUnwired === 'boolean') hw.hideUnwired = sim.hideUnwired;
+  if (typeof sim.muted === 'boolean') {
+    hw.muted = sim.muted;
+    $('#btnMute').textContent = hw.muted ? '🔇' : '🔊';
+  }
+
+  const inp = sim.inputs || {};
+  if (typeof inp.btn1 === 'boolean') hw.btn1 = inp.btn1;
+  if (typeof inp.dual1 === 'boolean') hw.dual1 = inp.dual1;
+  if (typeof inp.dual2 === 'boolean') hw.dual2 = inp.dual2;
+  if (typeof inp.potRaw === 'number' && Number.isFinite(inp.potRaw)) hw.potRaw = Math.max(0, Math.min(65535, Math.round(inp.potRaw)));
+  if (typeof inp.pot2Raw === 'number' && Number.isFinite(inp.pot2Raw)) hw.pot2Raw = Math.max(0, Math.min(65535, Math.round(inp.pot2Raw)));
+  if (typeof inp.scd30Co2 === 'number' && Number.isFinite(inp.scd30Co2)) hw.scd30Co2 = inp.scd30Co2;
+  if (typeof inp.scd30Temp === 'number' && Number.isFinite(inp.scd30Temp)) hw.scd30Temp = inp.scd30Temp;
+  if (typeof inp.scd30Hum === 'number' && Number.isFinite(inp.scd30Hum)) hw.scd30Hum = inp.scd30Hum;
+  if (typeof inp.sgp30Tvoc === 'number' && Number.isFinite(inp.sgp30Tvoc)) hw.sgp30Tvoc = inp.sgp30Tvoc;
+  if (typeof inp.sgp30Co2eq === 'number' && Number.isFinite(inp.sgp30Co2eq)) hw.sgp30Co2eq = inp.sgp30Co2eq;
+  if (typeof inp.coreTemp === 'number' && Number.isFinite(inp.coreTemp)) hw.coreTemp = inp.coreTemp;
+  if (typeof inp.dhtTemp === 'number' && Number.isFinite(inp.dhtTemp)) hw.dhtTemp = inp.dhtTemp;
+  if (typeof inp.dhtHum === 'number' && Number.isFinite(inp.dhtHum)) hw.dhtHum = inp.dhtHum;
+  if (typeof inp.bmeTemp === 'number' && Number.isFinite(inp.bmeTemp)) hw.bmeTemp = inp.bmeTemp;
+  if (typeof inp.bmePress === 'number' && Number.isFinite(inp.bmePress)) hw.bmePress = inp.bmePress;
+  if (typeof inp.bmeHum === 'number' && Number.isFinite(inp.bmeHum)) hw.bmeHum = inp.bmeHum;
+  if (typeof inp.bmpTemp === 'number' && Number.isFinite(inp.bmpTemp)) hw.bmpTemp = inp.bmpTemp;
+  if (typeof inp.bmpPress === 'number' && Number.isFinite(inp.bmpPress)) hw.bmpPress = inp.bmpPress;
+  if (typeof inp.dht11Temp === 'number' && Number.isFinite(inp.dht11Temp)) hw.dht11Temp = inp.dht11Temp;
+  if (typeof inp.dht11Hum === 'number' && Number.isFinite(inp.dht11Hum)) hw.dht11Hum = inp.dht11Hum;
+  if (Array.isArray(inp.lcdRgb) && inp.lcdRgb.length === 3) {
+    hw.lcdRgb = inp.lcdRgb.map(n => Math.max(0, Math.min(255, Math.round(Number(n) || 0))));
+  }
+
+  hw.selectedPort = null;
+  hw.selectedComp = null;
+  renderSimulator();
+
+  let loadedFiles = false;
+  if (cfg.projectFiles && typeof cfg.projectFiles === 'object') {
+    const keys = Object.keys(cfg.projectFiles);
+    if (keys.length > 0 && confirm('Dit bestand bevat ook Python-bestanden (' + keys.join(', ') + '). Wil je deze ook terugzetten in Mijn project?')) {
+      local.replaceAllFiles(cfg.projectFiles);
+      for (const id of [...docs.keys()]) {
+        if (parseId(id).rk === 'local') {
+          docs.get(id).markClean();
+          docs.delete(id);
+        }
+      }
+      await renderTree();
+      const targetFile = cfg.projectFiles['/main.py'] !== undefined ? 'local:/main.py' : ('local:' + norm(keys[0]));
+      await openFile(targetFile);
+      loadedFiles = true;
+    }
+  }
+
+  out('📂 Configuratie geladen uit "' + filename + '"' + (loadedFiles ? ' (hardware + Python-bestanden).' : ' (alleen hardware).'), 'ok');
+}
+
+$('#btnLoadCfg').onclick = () => $('#cfgUpload').click();
+$('#cfgUpload').onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    await applyConfigPayload(parsed, file.name);
+  } catch (err) {
+    out('Configuratie laden mislukt: ' + err.message, 'err');
+  }
+};
+
+/* ---------- Web Audio voor Zoemer en Relais-klik ---------- */
+let audioCtx = null, oscNode = null, gainNode = null;
+function updateAudio() {
+  if (hw.muted) {
+    if (gainNode && audioCtx) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+    return;
+  }
+  const buzPortId = hw.wiring.buzzer;
+  const buzPort = buzPortId ? portById(buzPortId) : null;
+  let freq = 0, vol = 0;
+  if (buzPort && buzPort.type === 'digital') {
+    const gp = buzPort.pins[0];
+    if (hw.pinPwm.has(gp)) {
+      const p = hw.pinPwm.get(gp);
+      if (p.duty > 0 && p.freq > 20) { freq = Math.min(p.freq, 8000); vol = Math.min(0.14, (p.duty / 65535) * 0.16); }
+    } else if (hw.pinOut.get(gp)) {
+      freq = 880; vol = 0.1;
+    }
+  }
+  if (vol > 0) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        oscNode = audioCtx.createOscillator();
+        gainNode = audioCtx.createGain();
+        oscNode.type = 'square';
+        gainNode.gain.value = 0;
+        oscNode.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscNode.start();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      oscNode.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.01);
+      gainNode.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.015);
+    } catch {}
+  } else if (gainNode && audioCtx) {
+    gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.015);
+  }
+
+  const relPortId = hw.wiring.relay;
+  const relPort = relPortId ? portById(relPortId) : null;
+  const relState = (relPort && relPort.type === 'digital' && hw.pinOut.get(relPort.pins[0])) ? 1 : 0;
+  if (relState !== hw.lastRelayState) {
+    hw.lastRelayState = relState;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = relState ? 190 : 140;
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.04);
+    } catch {}
+  }
+}
+
+let renderScheduled = false;
+function scheduleSimRender() {
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    updateOnboardLed();
+    renderCompGrid();
+    updateAudio();
+  });
+}
+
+function renderSimulator() {
+  renderWireBanner();
+  renderShieldSvg();
+  updateOnboardLed();
+  renderCompGrid();
+  updateAudio();
+}
+
+$('#btnToggleUnwired').onclick = () => {
+  hw.hideUnwired = !hw.hideUnwired;
+  renderCompGrid();
+};
+$('#btnMute').onclick = () => {
+  hw.muted = !hw.muted;
+  $('#btnMute').textContent = hw.muted ? '🔇' : '🔊';
+  updateAudio();
+};
+$('#btnResetWiring').onclick = () => {
+  for (const k of Object.keys(hw.wiring)) hw.wiring[k] = null;
+  hw.selectedPort = null; hw.selectedComp = null;
+  renderSimulator();
+};
+
+
+/* ==========================================================================
+   MICROPYTHON EMULATOR (Pyodide in Web Worker + Live Hardware Bridge)
+   ========================================================================== */
+let simWorker = null, simRunning = false, simReady = false;
+let simSab = null, simCtrl = null, simData = null;
+let simStopFlag = false;
+
+function resetHardwareState() {
+  hw.pinOut.clear();
+  hw.pinPwm.clear();
+  hw.lcdLines = ['                ', '                '];
+  hw.lcdCursor = [0, 0];
+  hw.lcdDisplayOn = true;
+  hw.lcdRgb = [130, 210, 255];
+  hw.lastRelayState = 0;
+  scheduleSimRender();
+}
+
+function readPinInput(gp) {
+  if (hw.wiring.btn_single) {
+    const p = portById(hw.wiring.btn_single);
+    if (p && p.type === 'digital' && p.pins[0] === gp) return hw.btn1 ? 1 : 0;
+  }
+  if (hw.wiring.btn_dual) {
+    const p = portById(hw.wiring.btn_dual);
+    if (p && p.type === 'digital') {
+      if (p.pins[0] === gp) return hw.dual1 ? 0 : 1; // NC: ingedrukt = LOW
+      if (p.pins[1] === gp) return hw.dual2 ? 0 : 1; // NC: ingedrukt = LOW
+    }
+  }
+  return hw.pinOut.get(gp) || 0;
+}
+
+function tempToAdc4Raw(tempC) {
+  const voltage = 0.706 - (tempC - 27) * 0.001721;
+  const raw = Math.round((voltage / 3.3) * 65535);
+  return Math.max(0, Math.min(65535, raw));
+}
+
+function readAdcInput(gp) {
+  if (gp === 4) {
+    return tempToAdc4Raw(hw.coreTemp);
+  }
+  if (hw.wiring.pot) {
+    const p = portById(hw.wiring.pot);
+    if (p && p.type === 'analog' && p.pins[0] === gp) return hw.potRaw;
+  }
+  if (hw.wiring.pot2) {
+    const p = portById(hw.wiring.pot2);
+    if (p && p.type === 'analog' && p.pins[0] === gp) return hw.pot2Raw;
+  }
+  return 0;
+}
+
+function getI2cDevicesOnBus(busId) {
+  const targetPort = busId === 0 ? 'I2C0' : 'I2C1';
+  const addrs = [];
+  if (hw.wiring.dht20 === targetPort) addrs.push(0x38);
+  if (hw.wiring.bme280 === targetPort) addrs.push(0x76);
+  if (hw.wiring.bmp280 === targetPort) addrs.push(0x77);
+  if (hw.wiring.lcd === targetPort) { addrs.push(0x3E); addrs.push(0x62); }
+  if (hw.wiring.scd30 === targetPort) addrs.push(0x61);
+  if (hw.wiring.sgp30 === targetPort) addrs.push(0x58);
+  return addrs;
+}
+
+function handleLcdCommand(cmd) {
+  if (cmd === 0x01) {
+    hw.lcdLines = ['                ', '                '];
+    hw.lcdCursor = [0, 0];
+  } else if (cmd === 0x02) {
+    hw.lcdCursor = [0, 0];
+  } else if ((cmd & 0xF8) === 0x08) {
+    hw.lcdDisplayOn = !!(cmd & 0x04);
+  } else if (cmd & 0x80) {
+    const addr = cmd & 0x7F;
+    if (addr >= 0x40) hw.lcdCursor = [1, Math.min(15, addr - 0x40)];
+    else hw.lcdCursor = [0, Math.min(15, addr)];
+  }
+}
+
+function handleLcdChar(code) {
+  const [r, c] = hw.lcdCursor;
+  if (r >= 0 && r < 2 && c >= 0 && c < 16) {
+    const arr = hw.lcdLines[r].split('');
+    arr[c] = String.fromCharCode(code);
+    hw.lcdLines[r] = arr.join('');
+    hw.lcdCursor[1] = Math.min(16, c + 1);
+  }
+}
+
+function handleHardwareRpc(req) {
+  const { op } = req;
+  if (op === 'pin_write') {
+    hw.pinPwm.delete(req.gp);
+    hw.pinOut.set(req.gp, req.val ? 1 : 0);
+    scheduleSimRender();
+    return 0;
+  }
+  if (op === 'pin_read') {
+    return readPinInput(req.gp);
+  }
+  if (op === 'pwm_set') {
+    const cur = hw.pinPwm.get(req.gp) || { freq: 1000, duty: 0 };
+    if (req.freq !== undefined) cur.freq = req.freq;
+    if (req.duty !== undefined) cur.duty = req.duty;
+    hw.pinPwm.set(req.gp, cur);
+    scheduleSimRender();
+    return 0;
+  }
+  if (op === 'pwm_deinit') {
+    hw.pinPwm.delete(req.gp);
+    scheduleSimRender();
+    return 0;
+  }
+  if (op === 'adc_read') {
+    return readAdcInput(req.gp);
+  }
+  if (op === 'i2c_scan') {
+    return getI2cDevicesOnBus(req.bus);
+  }
+  if (op === 'i2c_write') {
+    const devs = getI2cDevicesOnBus(req.bus);
+    if (!devs.includes(req.addr)) return { err: `OSError: [Errno 5] EIO (I2C adres 0x${req.addr.toString(16)} niet gevonden op I2C${req.bus})` };
+    const bytes = req.bytes;
+    if (req.addr === 0x3E && bytes.length >= 2) {
+      if (bytes[0] === 0x80) handleLcdCommand(bytes[1]);
+      else if (bytes[0] === 0x40) handleLcdChar(bytes[1]);
+      scheduleSimRender();
+    } else if (req.addr === 0x61 && bytes.length >= 2) {
+      hw.scd30LastCmd = (bytes[0] << 8) | bytes[1];
+    } else if (req.addr === 0x62 && bytes.length >= 2) {
+      const reg = bytes[0], val = bytes[1];
+      if (reg === 0x04) hw.lcdRgb[0] = val;
+      else if (reg === 0x03) hw.lcdRgb[1] = val;
+      else if (reg === 0x02) hw.lcdRgb[2] = val;
+      scheduleSimRender();
+    }
+    return 0;
+  }
+  if (op === 'i2c_read') {
+    const devs = getI2cDevicesOnBus(req.bus);
+    if (!devs.includes(req.addr)) return { err: `OSError: [Errno 5] EIO (I2C adres 0x${req.addr.toString(16)} niet gevonden op I2C${req.bus})` };
+    if (req.addr === 0x38) {
+      if (req.len === 1) return [0x18];
+      const rawT = Math.round(((hw.dhtTemp + 50) / 200) * 1048576) & 0xFFFFF;
+      const rawH = Math.round((hw.dhtHum / 100) * 1048576) & 0xFFFFF;
+      return [
+        0x18,
+        (rawH >> 12) & 0xFF,
+        (rawH >> 4) & 0xFF,
+        ((rawH & 0x0F) << 4) | ((rawT >> 16) & 0x0F),
+        (rawT >> 8) & 0xFF,
+        rawT & 0xFF,
+        0x00
+      ].slice(0, req.len);
+    }
+    if (req.addr === 0x61) {
+      const crc = (a, b) => {
+        let c = 0xFF;
+        for (const x of [a, b]) {
+          c ^= x;
+          for (let i = 0; i < 8; i++) c = (c & 0x80) ? ((c << 1) ^ 0x31) & 0xFF : (c << 1) & 0xFF;
+        }
+        return c;
+      };
+      const f32 = v => {
+        const b = new ArrayBuffer(4);
+        new DataView(b).setFloat32(0, v, false);
+        return Array.from(new Uint8Array(b));
+      };
+      if (req.len === 3 && hw.scd30LastCmd === 0x0202) {
+        const d = [0x00, 0x01];
+        return [...d, crc(d[0], d[1])];
+      }
+      if (req.len === 18 && hw.scd30LastCmd === 0x0300) {
+        const co2 = f32(hw.scd30Co2), t = f32(hw.scd30Temp), h = f32(hw.scd30Hum);
+        return [
+          co2[0], co2[1], crc(co2[0], co2[1]), co2[2], co2[3], crc(co2[2], co2[3]),
+          t[0], t[1], crc(t[0], t[1]), t[2], t[3], crc(t[2], t[3]),
+          h[0], h[1], crc(h[0], h[1]), h[2], h[3], crc(h[2], h[3])
+        ].slice(0, req.len);
+      }
+      return new Array(req.len).fill(0);
+    }
+    return new Array(req.len).fill(0);
+  }
+  if (op === 'bme_read') {
+    return { t: hw.bmeTemp, p: hw.bmePress * 100.0, h: hw.bmeHum };
+  }
+  if (op === 'bmp_read') {
+    return { t: hw.bmpTemp, p: hw.bmpPress * 100.0 };
+  }
+  if (op === 'dht11_read') {
+    return { t: hw.dht11Temp, h: hw.dht11Hum };
+  }
+  return 0;
+}
+
+const WORKER_SRC = `
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js");
+
+let pyodide = null;
+let sab = null, ctrl = null, dataView = null;
+let stopRequested = false;
+const pendingRpc = new Map();
+let rpcSeq = 1;
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+function rpcAsync(payload) {
+  if (stopRequested) return Promise.reject(new Error("KeyboardInterrupt"));
+  return new Promise((resolve, reject) => {
+    const id = rpcSeq++;
+    pendingRpc.set(id, { resolve, reject });
+    self.postMessage({ type: "rpc", id, payload });
+  });
+}
+
+function rpcSync(payload) {
+  if (stopRequested) throw new Error("KeyboardInterrupt");
+  if (!sab) return null;
+  const json = JSON.stringify(payload);
+  const bytes = enc.encode(json);
+  Atomics.store(ctrl, 1, bytes.length);
+  dataView.set(bytes, 0);
+  Atomics.store(ctrl, 0, 1);
+  Atomics.notify(ctrl, 0);
+  while (true) {
+    const st = Atomics.load(ctrl, 0);
+    if (st === 2) break;
+    if (st === 9) { stopRequested = true; throw new Error("KeyboardInterrupt"); }
+    Atomics.wait(ctrl, 0, st, 20);
+  }
+  const respLen = Atomics.load(ctrl, 1);
+  const respStr = dec.decode(dataView.slice(0, respLen));
+  Atomics.store(ctrl, 0, 0);
+  const resp = JSON.parse(respStr);
+  if (resp && resp.err) throw new Error(resp.err);
+  return resp ? resp.val : null;
+}
+
+function callHw(payload) {
+  return sab ? rpcSync(payload) : rpcAsync(payload);
+}
+
+async function sleepMsAsync(ms) {
+  const step = 30;
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (stopRequested) throw new Error("KeyboardInterrupt");
+    const rem = Math.min(step, end - Date.now());
+    if (rem > 0) await new Promise(r => setTimeout(r, rem));
+  }
+}
+
+function sleepMsSync(ms) {
+  if (!sab) return;
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (stopRequested || Atomics.load(ctrl, 0) === 9) { stopRequested = true; throw new Error("KeyboardInterrupt"); }
+    const rem = Math.min(25, end - Date.now());
+    if (rem > 0) Atomics.wait(ctrl, 2, 0, rem);
+  }
+}
+
+const MACHINE_SHIM = \`
+import sys, time as _pytime, js
+
+def _hw_value(kw):
+    import inspect
+    result = js._hw_rpc(kw)
+    if inspect.isawaitable(result):
+        from pyodide.ffi import run_sync
+        result = run_sync(result)
+    return result.to_py() if hasattr(result, "to_py") else result
+
+def _rpc(**kw):
+    return _hw_value(kw)
+
+class Pin:
+    IN = 0
+    OUT = 1
+    OPEN_DRAIN = 2
+    PULL_UP = 1
+    PULL_DOWN = 2
+    def __init__(self, id, mode=-1, pull=-1, value=None):
+        self.id = 25 if id == "LED" else int(id)
+        self._mode = mode
+        if value is not None:
+            self.value(value)
+    def init(self, mode=-1, pull=-1):
+        self._mode = mode
+    def value(self, x=None):
+        if x is None:
+            return int(_rpc(op="pin_read", gp=self.id))
+        _rpc(op="pin_write", gp=self.id, val=1 if x else 0)
+    def on(self): self.value(1)
+    def off(self): self.value(0)
+    def high(self): self.value(1)
+    def low(self): self.value(0)
+    def toggle(self): self.value(0 if self.value() else 1)
+
+class PWM:
+    def __init__(self, pin, freq=1000, duty_u16=0):
+        self.gp = pin.id if hasattr(pin, "id") else int(pin)
+        self._freq = freq
+        self._duty = duty_u16
+        _rpc(op="pwm_set", gp=self.gp, freq=self._freq, duty=self._duty)
+    def freq(self, f=None):
+        if f is None: return self._freq
+        self._freq = int(f)
+        _rpc(op="pwm_set", gp=self.gp, freq=self._freq)
+    def duty_u16(self, d=None):
+        if d is None: return self._duty
+        self._duty = int(d)
+        _rpc(op="pwm_set", gp=self.gp, duty=self._duty)
+    def deinit(self):
+        _rpc(op="pwm_deinit", gp=self.gp)
+
+class ADC:
+    def __init__(self, pin):
+        p = pin.id if hasattr(pin, "id") else int(pin)
+        if p in (0, 1, 2): p += 26
+        self.gp = p
+    def read_u16(self):
+        return int(_rpc(op="adc_read", gp=self.gp))
+
+class I2C:
+    def __init__(self, id=0, sda=None, scl=None, freq=400000):
+        self.id = int(id)
+    def scan(self):
+        return list(_rpc(op="i2c_scan", bus=self.id))
+    def writeto(self, addr, buf, stop=True):
+        b = list(bytes(buf)) if not isinstance(buf, int) else [buf]
+        _rpc(op="i2c_write", bus=self.id, addr=int(addr), bytes=b)
+    def writeto_mem(self, addr, memaddr, buf, addrsize=8):
+        data = list(bytes(buf)) if not isinstance(buf, int) else [buf]
+        _rpc(op="i2c_write", bus=self.id, addr=int(addr), bytes=[int(memaddr)] + data)
+    def readfrom(self, addr, nbytes, stop=True):
+        res = _rpc(op="i2c_read", bus=self.id, addr=int(addr), len=int(nbytes))
+        return bytes(res)
+    def readfrom_mem(self, addr, memaddr, nbytes, addrsize=8):
+        res = _rpc(op="i2c_read", bus=self.id, addr=int(addr), mem=int(memaddr), len=int(nbytes))
+        return bytes(res)
+
+SoftI2C = I2C
+
+class RTC:
+    def datetime(self, dt=None):
+        return (2026, 11, 23, 0, 12, 0, 0, 0)
+
+def reset():
+    raise SystemExit("machine.reset()")
+
+def _sleep(s):
+    # time.sleep() gebruikt dezelfde afgewachte wachtroutine als sleep_ms().
+    _sleep_ms(float(s) * 1000.0)
+def _sleep_ms(ms):
+    import inspect
+    result = js._sleep_ms(float(ms))
+    if inspect.isawaitable(result):
+        from pyodide.ffi import run_sync
+        run_sync(result)
+def _sleep_us(us):
+    if us >= 1000:
+        _sleep_ms(float(us) / 1000.0)
+def _ticks_ms():
+    return int(_pytime.time() * 1000) & 0x3fffffff
+def _ticks_us():
+    return int(_pytime.time() * 1000000) & 0x3fffffff
+def _ticks_diff(a, b):
+    return a - b
+
+_pytime.sleep = _sleep
+_pytime.sleep_ms = _sleep_ms
+_pytime.sleep_us = _sleep_us
+_pytime.ticks_ms = _ticks_ms
+_pytime.ticks_us = _ticks_us
+_pytime.ticks_diff = _ticks_diff
+sys.modules["utime"] = _pytime
+\`;
+
+self._hw_rpc = (kw) => callHw(kw.toJs({ dict_converter: Object.fromEntries }));
+self._sleep_ms = (ms) => sab ? sleepMsSync(ms) : sleepMsAsync(ms);
+
+self.onmessage = async (e) => {
+  const msg = e.data;
+  if (msg.type === "stop") {
+    stopRequested = true;
+    for (const [, p] of pendingRpc) p.reject(new Error("KeyboardInterrupt"));
+    pendingRpc.clear();
+    return;
+  }
+  if (msg.type === "rpc_res") {
+    const p = pendingRpc.get(msg.id);
+    if (!p) return;
+    pendingRpc.delete(msg.id);
+    if (msg.err) p.reject(new Error(msg.err));
+    else p.resolve(msg.val);
+    return;
+  }
+  if (msg.type === "init") {
+    sab = msg.sab || null;
+    if (sab) {
+      ctrl = new Int32Array(sab, 0, 4);
+      dataView = new Uint8Array(sab, 16);
+    }
+    try {
+      pyodide = await loadPyodide({
+        stdout: t => self.postMessage({ type: "out", text: t + "\\n" }),
+        stderr: t => self.postMessage({ type: "err", text: t + "\\n" })
+      });
+      pyodide.FS.mkdirTree("/lib");
+      pyodide.FS.writeFile("/lib/machine.py", MACHINE_SHIM);
+      for (const [fname, content] of Object.entries(msg.libs)) {
+        pyodide.FS.writeFile("/lib/" + fname, content);
+      }
+      const BME_PATCH = \`
+import js
+from machine import _hw_value
+def _bme_vals():
+    return _hw_value({"op": "bme_read"})
+class BME280:
+    def __init__(self, mode=1, address=0x76, i2c=None, **kwargs):
+        if i2c is None:
+            raise ValueError("An I2C object is required.")
+        if address not in i2c.scan():
+            raise OSError("BME280 niet gevonden op I2C-bus (sluit aan op I2C0 of I2C1)")
+    def read_temperature(self):
+        return int(round(_bme_vals()["t"] * 100))
+    def read_pressure(self):
+        return int(round(_bme_vals()["p"] * 256))
+    def read_humidity(self):
+        return int(round(_bme_vals()["h"] * 1024))
+    @property
+    def temperature(self):
+        return "{:.2f}C".format(_bme_vals()["t"])
+    @property
+    def pressure(self):
+        return "{:.2f}hPa".format(_bme_vals()["p"] / 100.0)
+    @property
+    def humidity(self):
+        return "{:.2f}%".format(_bme_vals()["h"])
+\`;
+      const BMP_PATCH = \`
+import js
+from machine import _hw_value
+def _bmp_vals():
+    return _hw_value({"op": "bmp_read"})
+class BMP280:
+    def __init__(self, i2c, address=0x77):
+        if address not in i2c.scan():
+            raise OSError("BMP280 niet gevonden op I2C-bus (sluit aan op I2C0 of I2C1)")
+    def read_temperature(self):
+        return float(_bmp_vals()["t"])
+    def read_pressure(self):
+        return float(_bmp_vals()["p"])
+    @property
+    def temperature(self):
+        return "{:.2f} C".format(self.read_temperature())
+    @property
+    def pressure(self):
+        return "{:.2f} hPa".format(self.read_pressure() / 100.0)
+\`;
+      const DHT11_PATCH = \`
+import js
+from machine import _hw_value
+class DHT:
+    def __init__(self, data_pin, Type=11):
+        self.Data_pin = data_pin
+    def readHumidity(self):
+        return float(_hw_value({"op": "dht11_read"})["h"])
+    def readTemperature(self):
+        return float(_hw_value({"op": "dht11_read"})["t"])
+    def readTempHumid(self):
+        v = _hw_value({"op": "dht11_read"})
+        return float(v["t"]), float(v["h"])
+\`;
+      pyodide.FS.writeFile("/lib/BME280.py", BME_PATCH);
+      pyodide.FS.writeFile("/lib/BMP280.py", BMP_PATCH);
+      pyodide.FS.writeFile("/lib/dht11.py", DHT11_PATCH);
+
+      await pyodide.runPythonAsync("import sys\\nif '/lib' not in sys.path: sys.path.insert(0, '/lib')\\nimport machine");
+      self.postMessage({ type: "ready" });
+    } catch (err) {
+      self.postMessage({ type: "init_err", text: String(err) });
+    }
+  } else if (msg.type === "run") {
+    stopRequested = false;
+    if (ctrl) Atomics.store(ctrl, 0, 0);
+    try {
+      for (const [k, v] of Object.entries(msg.projectFiles || {})) {
+        if (k !== "/main.py") {
+          const clean = k.startsWith("/") ? k : "/" + k;
+          pyodide.FS.writeFile(clean, v);
+        }
+      }
+      if (sab) {
+        await pyodide.runPythonAsync(msg.code);
+      } else {
+        if (typeof WebAssembly.Suspending !== "function") {
+          throw new Error("Deze simulator vereist zonder SharedArrayBuffer een browser met WebAssembly JSPI. Gebruik een recente Chrome/Edge, of host met COOP/COEP voor SharedArrayBuffer.");
+        }
+        await pyodide.runPythonAsync("def _sim_exec(source):\\n    exec(compile(source, '<exec>', 'exec'), globals(), globals())");
+        const runner = pyodide.globals.get("_sim_exec");
+        try {
+          await runner.callPromising(msg.code);
+        } finally {
+          runner.destroy();
+        }
+      }
+      self.postMessage({ type: "done" });
+    } catch (err) {
+      const s = String(err);
+      if (stopRequested || s.includes("KeyboardInterrupt")) {
+        self.postMessage({ type: "stopped" });
+      } else {
+        self.postMessage({ type: "err", text: s + "\\n" });
+        self.postMessage({ type: "done" });
+      }
+    }
+  }
+};
+`;
+
+let sabPollTimer = null;
+function startSabPoller() {
+  if (sabPollTimer) clearInterval(sabPollTimer);
+  sabPollTimer = setInterval(() => {
+    if (!simCtrl) return;
+    const state = Atomics.load(simCtrl, 0);
+    if (state === 1) {
+      const len = Atomics.load(simCtrl, 1);
+      const reqStr = dec8.decode(simData.slice(0, len));
+      let respObj = { val: 0 };
+      try {
+        const req = JSON.parse(reqStr);
+        const res = handleHardwareRpc(req);
+        if (res && typeof res === 'object' && res.err) respObj = { err: res.err };
+        else respObj = { val: res };
+      } catch (e) {
+        respObj = { err: String(e) };
+      }
+      const outBytes = enc.encode(JSON.stringify(respObj));
+      Atomics.store(simCtrl, 1, outBytes.length);
+      simData.set(outBytes, 0);
+      Atomics.store(simCtrl, 0, 2);
+      Atomics.notify(simCtrl, 0);
+    }
+  }, 4);
+}
+
+function attachWorker(sab) {
+  const blob = new Blob([WORKER_SRC], { type: 'application/javascript' });
+  simWorker = new Worker(URL.createObjectURL(blob));
+  simWorker.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'rpc') {
+      const res = handleHardwareRpc(m.payload);
+      if (res && typeof res === 'object' && res.err) {
+        simWorker.postMessage({ type: 'rpc_res', id: m.id, err: res.err });
+      } else {
+        simWorker.postMessage({ type: 'rpc_res', id: m.id, val: res });
+      }
+    } else if (m.type === 'ready') {
+      simReady = true;
+      updateUi();
+      out('🧪 MicroPython-simulator gereed in run-modus' + (sab ? '' : ' (async-modus)') + '.', 'sys');
+    } else if (m.type === 'init_err') {
+      out('Simulator laden mislukt (controleer internetverbinding voor Pyodide CDN): ' + m.text, 'err');
+    } else if (m.type === 'out') {
+      termWrite(m.text);
+    } else if (m.type === 'err') {
+      out(m.text.trim(), 'err');
+    } else if (m.type === 'stopped') {
+      simRunning = false;
+      resetHardwareState();
+      out('■ Simulatie gestopt.', 'sys');
+      updateUi();
+    } else if (m.type === 'done') {
+      simRunning = false;
+      out('[run-simulatie klaar]', 'sys');
+      updateUi();
+    }
+  };
+  simWorker.postMessage({ type: 'init', sab, libs: simlib.getAll() });
+}
+
+function initSimulatorEngine() {
+  let sab = null;
+  if (typeof SharedArrayBuffer !== 'undefined') {
+    try {
+      simSab = new SharedArrayBuffer(65536);
+      simCtrl = new Int32Array(simSab, 0, 4);
+      simData = new Uint8Array(simSab, 16);
+      sab = simSab;
+      startSabPoller();
+    } catch {
+      simSab = null;
+    }
+  }
+  attachWorker(sab);
+}
+
+async function runInSimulator(codeOverride) {
+  if (!simReady) {
+    out('De Python-simulator is nog aan het opstarten (eenmalig ±2 sec)…', 'sys');
+    return;
+  }
+  const isSnippet = codeOverride !== undefined;
+  if (simRunning && !isSnippet) {
+    out('Er draait al een programma in de simulator. Druk eerst op ■ Stop.', 'sys');
+    return;
+  }
+  if (!isSnippet) resetHardwareState();
+  simRunning = true;
+  simStopFlag = false;
+  updateUi();
+  const code = isSnippet ? codeOverride : cm.getValue();
+  if (!isSnippet) {
+    out('▶ Run-modus gestart in Simulator' + (current ? ' (' + basename(parseId(current).path) + ')' : '') + '…', 'cmd');
+  }
+  simWorker.postMessage({ type: 'run', code, projectFiles: local.getAllFiles() });
+}
+
+function stopSimulator() {
+  if (!simRunning && !simWorker) return;
+  simStopFlag = true;
+  if (simCtrl) {
+    Atomics.store(simCtrl, 0, 9);
+    Atomics.notify(simCtrl, 0);
+    Atomics.notify(simCtrl, 2);
+  }
+  if (simWorker) {
+    simWorker.postMessage({ type: 'stop' });
+    // Bij een blokkerende while-lus zonder SharedArrayBuffer herstarten we de worker na stoppen
+    if (!simCtrl) {
+      try { simWorker.terminate(); } catch {}
+      simReady = false;
+      simRunning = false;
+      resetHardwareState();
+      updateUi();
+      out('■ Simulatie gestopt (worker herstarten)…', 'sys');
+      attachWorker(null);
+    }
+  }
+}
+
+/* ---------- Uitvoeren / Stop / Herstart op basis van gekozen doel ---------- */
+async function runUsb() {
+  if (!connected) { out('Verbind eerst met de USB-Pico (🔌 Verbinden).', 'err'); return; }
+  if (inSession) { out('De USB-Pico is nog bezig. Druk op ■ Stop.', 'sys'); return; }
+  const code = cm.getValue();
+  out('▶ Uitvoeren op USB-Pico' + (current ? ' (' + basename(parseId(current).path) + ')' : '') + '…', 'cmd');
+  progRunning = true; updateUi();
+  const t0 = performance.now();
+  try {
+    await session(async () => {
+      const r = await rawExec(code, { onOut: t => termWrite(t) });
+      if (r.err.trim()) out(r.err.replace(/\r/g, '').trim(), 'err');
+    });
+  } catch (e) { out(e.message, 'err'); }
+  progRunning = false; roots.pico.cache = null;
+  out('[klaar in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s]', 'sys');
+  termWrite('>>> '); updateUi();
+}
+
+function runActive() {
+  if (targetMode === 'sim') runInSimulator();
+  else runUsb();
+}
+
+$('#btnRun').onclick = runActive;
+$('#btnStop').onclick = async () => {
+  if (targetMode === 'sim') stopSimulator();
+  else if (connected) { try { await send('\x03'); } catch {} }
+};
+$('#btnReset').onclick = async () => {
+  if (targetMode === 'sim') {
+    stopSimulator();
+    resetHardwareState();
+    out('↻ Simulator gereset.', 'sys');
+    return;
+  }
+  if (!connected) return;
+  if (inSession) { out('Druk eerst op ■ Stop.', 'sys'); return; }
+  out('Soft reset…', 'sys');
+  try { await send('\x03\x03'); await sleep(200); await send('\x04'); } catch (e) { out(e.message, 'err'); }
+};
+
+function updateUi() {
+  const b = $('#btnConn');
+  b.textContent = connected ? '🔌 Loskoppelen' : '🔌 Verbinden';
+  b.classList.toggle('on', connected);
+  b.classList.toggle('dimmed', targetMode === 'sim' && !connected);
+
+  for (const id of ['#btnMain', '#bToPico', '#bFromPico', '#bLibsToPico']) {
+    $(id).disabled = !connected;
+  }
+
+  if (targetMode === 'sim') {
+    $('#btnRun').disabled = !simReady || simRunning;
+    $('#btnStop').disabled = !simRunning;
+    $('#btnReset').disabled = false;
+    setStatus(simRunning ? 'simulator: run-modus actief…' : (simReady ? 'simulator gereed' : 'simulator laden…'));
+  } else {
+    $('#btnRun').disabled = !connected || progRunning;
+    $('#btnStop').disabled = !connected;
+    $('#btnReset').disabled = !connected;
+    setStatus(connected ? ('USB-Pico: ' + (machineInfo || 'verbonden')) : 'USB-Pico niet verbonden');
+  }
+}
+
+/* ---------- Shell-invoer ---------- */
+const hist = []; let hi = 0;
+$('#bHelp').onclick = () => {
+  out(`Gebruik:
+  - Kies bovenaan tussen 🧪 Simulator of 🔌 USB-Pico.
+  - Klik rechts op een Grove-poort (bv. D16, A0, I2C0) en koppel een onderdeel.
+  - Druk op ▶ Uitvoeren (Ctrl+Enter) om de simulatie in run-modus te testen en op ■ Stop om te stoppen.
+  - Typ een Python-expressie of statement in de shell om direct te testen, of typ "clear" om te wissen.`, 'sys');
+};
+$('#bClear').onclick = () => { outEl.innerHTML = ''; newLine(); };
+$('#cmd').addEventListener('keydown', async e => {
+  const inp = e.target;
+  if (e.key === 'ArrowUp') { if (hi > 0) inp.value = hist[--hi]; e.preventDefault(); return; }
+  if (e.key === 'ArrowDown') { inp.value = hi < hist.length - 1 ? hist[++hi] : ''; hi = Math.min(hi + 1, hist.length); e.preventDefault(); return; }
+  if (e.key !== 'Enter') return;
+  const line = inp.value; inp.value = '';
+  if (line.trim() === 'clear') { $('#bClear').click(); return; }
+  if (!line.trim()) return;
+  hist.push(line); hi = hist.length;
+  out('>>> ' + line, 'cmd');
+
+  if (targetMode === 'sim') {
+    runInSimulator(line);
+  } else {
+    if (!connected) { out('Verbind eerst met de USB-Pico of schakel naar 🧪 Simulator.', 'err'); return; }
+    try {
+      await send(line + '\r');
+    } catch (err) { out(err.message, 'err'); }
+  }
+});
+
+/* ---------- Bibliotheken Modal ---------- */
+let libIndex = null, libIndexPromise = null;
+const libMsg = (t, cls) => { const m = $('#libMsg'); m.textContent = t; m.className = 'muted ' + (cls || ''); };
+async function loadLibIndex() {
+  if (libIndex) return libIndex;
+  if (!libIndexPromise) libIndexPromise = (async () => {
+    const r = await fetch('https://data.jsdelivr.com/v1/package/gh/micropython/micropython-lib@master/flat');
+    if (!r.ok) throw new Error('jsdelivr ' + r.status);
+    const paths = (await r.json()).files.map(f => f.name);
+    const idx = {};
+    for (const f of paths) {
+      const m = f.match(/^\/(.+)\/package\.json$/);
+      if (m && !m[1].startsWith('unix-ffi/')) { const name = m[1].split('/').pop(); if (!idx[name]) idx[name] = m[1]; }
+    }
+    libIndex = idx; return idx;
+  })().catch(e => { libIndexPromise = null; throw e; });
+  return libIndexPromise;
+}
+function renderChips() {
+  const box = $('#libChips'), q = $('#libName').value.trim().toLowerCase();
+  if (!libIndex) return;
+  const names = Object.keys(libIndex).sort().filter(n => !q || n.toLowerCase().includes(q)).slice(0, 35);
+  box.innerHTML = '';
+  for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { $('#libName').value = n; renderChips(); }; box.appendChild(b); }
+}
+function renderSimLibList() {
+  const box = $('#simLibList');
+  box.innerHTML = '';
+  for (const k of Object.keys(simlib.getAll()).sort()) {
+    const name = k.slice(1);
+    const row = document.createElement('div'); row.className = 'libitem';
+    row.innerHTML = `<span>📄 ${name}</span><button>Openen</button>`;
+    row.querySelector('button').onclick = () => { closeLib(); openFile('simlib:/' + name); };
+    box.appendChild(row);
+  }
+}
+async function renderLibInstalled() {
+  const box = $('#libInstalled');
+  if (!connected) { box.innerHTML = '<span class="muted">niet verbonden met USB-Pico</span>'; return; }
+  box.innerHTML = '<span class="muted">laden…</span>';
+  try {
+    roots.pico.cache = null; const es = await roots.pico.list('/lib');
+    box.innerHTML = '';
+    if (!es.length) { box.innerHTML = '<span class="muted">(nog niets in /lib op USB-Pico)</span>'; return; }
+    for (const e of es.sort((a, b) => a.name.localeCompare(b.name))) {
+      const row = document.createElement('div'); row.className = 'libitem';
+      row.innerHTML = `<span>${e.dir ? '📁 ' : '📄 '}${e.name}</span>`;
+      box.appendChild(row);
+    }
+  } catch (e) { box.innerHTML = '<span class="no">' + e.message + '</span>'; }
+}
+const openLibsModal = () => {
+  $('#libBack').classList.add('open'); libMsg('');
+  renderSimLibList();
+  renderLibInstalled();
+  loadLibIndex().then(renderChips).catch(() => {});
+};
+$('#btnSimLibs').onclick = openLibsModal;
+$('#libName').addEventListener('input', renderChips);
+$('#libRefresh').onclick = renderLibInstalled;
+$('#libUpload').onclick = () => $('#libFile').click();
+$('#libFile').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  for (const f of fs) {
+    const b = new Uint8Array(await f.arrayBuffer());
+    await simlib.writeBytes('/' + f.name, b);
+    if (connected) await pico.writeBytes('/lib/' + f.name, b);
+  }
+  libMsg('✔ Toegevoegd aan /lib: ' + fs.map(f => f.name).join(', '), 'yes');
+  renderSimLibList(); renderLibInstalled(); renderTree();
+};
+const closeLib = () => $('#libBack').classList.remove('open');
+$('#libClose').onclick = closeLib;
+$('#libBack').onclick = e => { if (e.target.id === 'libBack') closeLib(); };
+
+/* ---------- Info Modal ---------- */
+$('#btnInfo').onclick = () => {
+  const ok = (b, t, nee) => '<li><span class="' + (b ? 'yes">✔' : 'no">✘') + '</span> ' + (b ? t : nee) + '</li>';
+  $('#infoBrowser').innerHTML =
+    ok(!!navigator.serial, 'Web Serial werkt: fysieke USB-Pico koppelen kan', 'Web Serial ontbreekt: gebruik Chrome of Edge voor USB-Pico') +
+    ok(typeof SharedArrayBuffer !== 'undefined', 'Live Simulator-engine (SharedArrayBuffer) actief', 'Async simulator-modus actief (geen SharedArrayBuffer vereist)');
+  $('#infoBack').classList.add('open');
+};
+const closeInfo = () => $('#infoBack').classList.remove('open');
+$('#infoClose').onclick = closeInfo;
+$('#infoBack').onclick = e => { if (e.target.id === 'infoBack') closeInfo(); };
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeInfo(); closeLib(); closeCfgSave(); hw.selectedPort = null; hw.selectedComp = null; renderSimulator(); } });
+
+/* ---------- Splitters & Start ---------- */
+let dragH = false, dragV = false;
+$('#split').onmousedown = e => { dragH = true; e.preventDefault(); };
+$('#vsplit').onmousedown = e => { dragV = true; e.preventDefault(); };
+window.addEventListener('mousemove', e => {
+  if (dragH) {
+    const r = $('#work').getBoundingClientRect();
+    $('#term').style.height = Math.min(Math.max(r.bottom - e.clientY, 80), r.height - 140) + 'px';
+    cm.refresh();
+  }
+  if (dragV) {
+    const r = $('#main').getBoundingClientRect();
+    const w = Math.min(Math.max(r.right - e.clientX, 310), r.width - 360);
+    $('#simPane').style.width = w + 'px';
+    cm.refresh();
+  }
+});
+window.addEventListener('mouseup', () => { dragH = false; dragV = false; });
+
+const COURSE_H4 = {"course": "H4 Analoge signalen (Raspberry Pi Pico - 4TWE PROVIL)", "items": [{"key": "vb_1_2_1_pot_lezen", "title": "Voorbeeld 1.2.1 — Potentiometer uitlezen (A0)", "type": "voorbeeld", "filename": "/vb_1_2_1_pot_lezen.py", "cfgFilename": "cfg_vb_1_2_1_pot_lezen.json", "wiring": {"pot": "A0"}, "inputs": {"potRaw": 32768}, "code": "from machine import ADC\nfrom utime import sleep\n\nROTARY_ANGLE_SENSOR = ADC(0)\n\nwhile True:\n    print(ROTARY_ANGLE_SENSOR.read_u16())\n    sleep(1)\n"}, {"key": "vb_1_2_2_pot_led_1v", "title": "Voorbeeld 1.2.2 — LED aan/uit bij > 1,0V (A0 + D16)", "type": "voorbeeld", "filename": "/vb_1_2_2_pot_led_1v.py", "cfgFilename": "cfg_vb_1_2_2_pot_led_1v.json", "wiring": {"pot": "A0", "led_red": "D16"}, "inputs": {"potRaw": 25000}, "code": "from machine import ADC, Pin\nfrom utime import sleep\n\nLED = Pin(16, Pin.OUT)\nROTARY_ANGLE_SENSOR = ADC(0)\n\nconversion_factor = 3.3 / 65535\n\nwhile True:\n    VOLTAGE = ROTARY_ANGLE_SENSOR.read_u16() * conversion_factor\n    print(VOLTAGE)\n    if VOLTAGE > 1:\n        LED.value(1)\n    else:\n        LED.value(0)\n    sleep(0.2)\n"}, {"key": "opgave_1_temperatuursensor", "title": "Opgave 1 — H4 Temperatuursensor (ADC(4) + LED D16, 18°C–25°C)", "type": "opgave_oplossing", "filename": "/H4_Temperatuursensor.py", "cfgFilename": "cfg_opgave_1_temperatuursensor.json", "wiring": {"led_red": "D16"}, "inputs": {}, "code": "from machine import ADC, Pin\nfrom utime import sleep\n\nsensor_temp = ADC(4)\nled_alarm = Pin(16, Pin.OUT)\n\nMIN_TEMP = 18.0\nMAX_TEMP = 25.0\nconversion_factor = 3.3 / 65535\n\nwhile True:\n    reading = sensor_temp.read_u16() * conversion_factor\n    temperature = 27 - (reading - 0.706) / 0.001721\n    print(\"Temperatuur: {:.2f} °C\".format(temperature))\n    if temperature < MIN_TEMP or temperature > MAX_TEMP:\n        led_alarm.value(1)\n    else:\n        led_alarm.value(0)\n    sleep(1)\n"}, {"key": "vb_2_2_potentiometer_led_pwm", "title": "Voorbeeld 2.2 — H5 Potentiometer LED met PWM (A0 + D18)", "type": "voorbeeld", "filename": "/H5_potentiometer_led.py", "cfgFilename": "cfg_vb_2_2_potentiometer_led_pwm.json", "wiring": {"pot": "A0", "led_green": "D18"}, "inputs": {"potRaw": 32768}, "code": "from machine import Pin, ADC, PWM\n\nROTARY_ANGLE_SENSOR = ADC(0)\nLED_PWM = PWM(Pin(18))\n\nLED_PWM.freq(500)\n\nwhile True:\n    val = ROTARY_ANGLE_SENSOR.read_u16()\n    LED_PWM.duty_u16(val)\n"}, {"key": "opgave_2_fade", "title": "Opgave 2 — H5 LED Fade in/uit met PWM (D18)", "type": "opgave_oplossing", "filename": "/H5_fade.py", "cfgFilename": "cfg_opgave_2_fade.json", "wiring": {"led_blue": "D18"}, "inputs": {}, "code": "from machine import Pin, PWM\nfrom utime import sleep_ms\n\nLED_PWM = PWM(Pin(18))\nLED_PWM.freq(500)\n\nMAX_DUTY = 65535\nSTEPS = 1000\nstep_size = MAX_DUTY / STEPS\n\nwhile True:\n    for i in range(STEPS + 1):\n        LED_PWM.duty_u16(int(i * step_size))\n        sleep_ms(1)\n    for i in range(STEPS, -1, -1):\n        LED_PWM.duty_u16(int(i * step_size))\n        sleep_ms(1)\n"}]};
+
+(async () => {
+  hw.wiring.led_red = 'D16';
+  hw.wiring.btn_single = 'D18';
+  renderSimulator();
+  updateUi();
+  await renderTree();
+  await openFile('local:/main.py');
+  initSimulatorEngine();
+})();
+
+// Licht/donker thema
+(function(){
+  const toggle=document.getElementById('themeToggle');
+  if(!toggle)return;
+  const apply=dark=>{
+    document.body.classList.toggle('light-theme',!dark);
+    toggle.textContent=dark?'☀️':'🌙';
+    toggle.title=dark?'Wissel naar licht thema':'Wissel naar donker thema';
+    try{localStorage.setItem('picoSimTheme',dark?'dark':'light')}catch(e){}
+  };
+  toggle.addEventListener('click',()=>apply(document.body.classList.contains('light-theme')));
+  let dark=true;
+  try{dark=localStorage.getItem('picoSimTheme')!=='light'}catch(e){}
+  apply(dark);
+})();
+</script>
+</body>
+</html>
