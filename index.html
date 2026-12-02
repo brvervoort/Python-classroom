@@ -15,6 +15,7 @@
     --acc: #4f9cf7;
     --ok: #5fd38d;
     --pico: #c51a4a;
+    --picogo: #2bb673;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -55,7 +56,7 @@
   }
   main {
     flex: 1;
-    max-width: 1020px;
+    max-width: 1280px;
     width: 100%;
     margin: 0 auto;
     padding: 36px 24px;
@@ -79,8 +80,13 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 26px;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 24px;
+  }
+  @media (min-width: 1040px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
   .card {
     background: var(--panel);
@@ -99,6 +105,7 @@
   }
   .card.py:hover { border-color: var(--acc); }
   .card.pico:hover { border-color: var(--pico); }
+  .card.picogo:hover { border-color: var(--picogo); }
 
   .preview-wrap {
     width: 100%;
@@ -148,6 +155,10 @@
     background: rgba(197, 26, 74, 0.16);
     border: 1px solid rgba(197, 26, 74, 0.45);
   }
+  .card.picogo .icon-box {
+    background: rgba(43, 182, 115, 0.16);
+    border: 1px solid rgba(43, 182, 115, 0.45);
+  }
   .card h3 {
     margin: 0;
     font-size: 19px;
@@ -193,6 +204,7 @@
   }
   .card.py .cta { background: #2b6cb0; }
   .card.pico .cta { background: var(--pico); }
+  .card.picogo .cta { background: #1e8b56; }
   .card:hover .cta { filter: brightness(1.12); }
 
   footer {
@@ -266,6 +278,31 @@
           <li>Ingebouwde klaslokaal-bibliotheken (DHT20, BME280, LCD1602, SCD30…)</li>
         </ul>
         <div class="cta">▶ Open Pico Klaslokaal</div>
+      </div>
+    </a>
+
+    <!-- Kaart 3: PicoGo Klaslokaal Simulator -->
+    <a class="card picogo" href="picogo-simulator.html">
+      <div class="preview-wrap">
+        <img src="afbeeldingen/picogo-preview.png" alt="Voorbeeldweergave van PicoGo Klaslokaal Simulator">
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="icon-box">🤖</div>
+          <div>
+            <h3>PicoGo Klaslokaal Simulator</h3>
+            <div class="sub">MicroPython &amp; PicoGo Robotwagen</div>
+          </div>
+        </div>
+        <p class="desc">
+          Simuleer en programmeer de PicoGo-robotwagen rechtstreeks in de browser met sensoren, aandrijving en opdrachten.
+        </p>
+        <ul class="features">
+          <li>Live simulatie van de PicoGo-robotwagen in het klaslokaal</li>
+          <li>Geen fysieke robotwagen vereist om code te testen</li>
+          <li>Directe koppeling met <code>picogo-simulator.html</code></li>
+        </ul>
+        <div class="cta">▶ Open PicoGo Simulator</div>
       </div>
     </a>
   </div>

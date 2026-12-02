@@ -1,0 +1,722 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>PicoGo-handleiding</title>
+<style>body{font:15px/1.55 system-ui,Segoe UI,sans-serif;max-width:900px;margin:24px auto;padding:0 18px;color:#1d2024}
+h1{font-size:26px}h2{font-size:20px;margin-top:30px;border-bottom:2px solid #4f9cf7;padding-bottom:3px}h3{font-size:16px}
+pre{background:#f3f5f8;border:1px solid #d9dee5;border-radius:6px;padding:10px;overflow:auto;font-size:13px}
+code{background:#f3f5f8;border-radius:3px;padding:0 4px;font-size:13px}pre code{background:none;padding:0}
+table{border-collapse:collapse;margin:10px 0;width:100%;font-size:13.5px}th,td{border:1px solid #cfd5dd;padding:5px 8px;text-align:left;vertical-align:top}th{background:#eef2f7}
+blockquote{margin:10px 0;padding:4px 14px;border-left:4px solid #4f9cf7;background:#f0f6ff}@media print{h2{break-after:avoid}pre,table{break-inside:avoid}}</style>
+</head><body><h1>PicoGo – handleiding van de bibliotheek <code>picogo</code></h1>
+<p>Deze handleiding beschrijft <strong>alle</strong> functies van de PicoGo-bibliotheek (versie 1.0). Dezelfde code werkt in de simulator en op de echte Pico.</p>
+<h2>1. Snel starten</h2>
+<pre><code class="language-python">from picogo import PicoGo
+from time import sleep
+
+robot = PicoGo()                 # de hele robot in één object
+
+robot.forward(50, seconds=1)     # 1 seconde vooruit op 50 %
+print(robot.distance(), &quot;cm&quot;)    # afstand voor de robot
+robot.leds.fill((0, 255, 0))     # alle leds groen ...
+robot.leds.show()                # ... en nu pas zichtbaar
+</code></pre>
+<ul>
+<li>Onderdelen (<code>robot.motors</code>, <code>robot.lcd</code>, ...) worden pas aangemaakt als je ze voor het eerst gebruikt.</li>
+<li>Snelheden zijn getallen van <strong>0 tot 100</strong> (procent). Een negatieve snelheid betekent achteruit.</li>
+<li>Kleuren zijn altijd een tuple <strong>(rood, groen, blauw)</strong> met waarden 0 tot 255.</li>
+<li>Sluit een programma met motoren netjes af, zodat de robot stopt als je op <strong>Stop</strong> drukt:</li>
+</ul>
+<pre><code class="language-python">try:
+    while True:
+        ...
+finally:
+    robot.stop_all()
+</code></pre>
+<h3>Overzicht van de robot</h3>
+<table>
+<thead>
+<tr>
+<th>Onderdeel</th>
+<th>Toegang</th>
+<th>Pinnen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Motoren</td>
+<td><code>robot.motors</code></td>
+<td>GP16–GP21</td>
+</tr>
+<tr>
+<td>RGB-leds (4×)</td>
+<td><code>robot.leds</code></td>
+<td>GP22</td>
+</tr>
+<tr>
+<td>Zoemer</td>
+<td><code>robot.buzzer</code></td>
+<td>GP4</td>
+</tr>
+<tr>
+<td>Scherm 240×135</td>
+<td><code>robot.lcd</code></td>
+<td>GP8–GP13 (SPI1)</td>
+</tr>
+<tr>
+<td>Ultrasone sensor</td>
+<td><code>robot.ultrasonic</code></td>
+<td>trig GP14, echo GP15</td>
+</tr>
+<tr>
+<td>IR-obstakelsensoren</td>
+<td><code>robot.obstacle</code></td>
+<td>links GP3, rechts GP2</td>
+</tr>
+<tr>
+<td>Lijnsensor (5×)</td>
+<td><code>robot.line</code></td>
+<td>GP6, GP7, GP27, GP28</td>
+</tr>
+<tr>
+<td>IR-afstandsbediening</td>
+<td><code>robot.remote</code></td>
+<td>GP5</td>
+</tr>
+<tr>
+<td>Batterij en temperatuur</td>
+<td><code>robot.battery</code></td>
+<td>GP26, ADC4</td>
+</tr>
+<tr>
+<td>Bluetooth</td>
+<td><code>robot.bluetooth</code></td>
+<td>UART0: GP0/GP1</td>
+</tr>
+<tr>
+<td>Ingebouwde led</td>
+<td><code>robot.led</code></td>
+<td>GP25</td>
+</tr>
+</tbody>
+</table>
+<h2>2. De klasse <code>PicoGo</code></h2>
+<p><code>PicoGo()</code> heeft geen parameters. Naast de onderdelen hierboven heeft hij snelkoppelingen:</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Betekenis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>forward(speed=50, seconds=None)</code></td>
+<td>zie <code>Motors.forward</code></td>
+</tr>
+<tr>
+<td><code>backward(speed=50, seconds=None)</code></td>
+<td>zie <code>Motors.backward</code></td>
+</tr>
+<tr>
+<td><code>left(speed=30, seconds=None)</code></td>
+<td>zie <code>Motors.left</code></td>
+</tr>
+<tr>
+<td><code>right(speed=30, seconds=None)</code></td>
+<td>zie <code>Motors.right</code></td>
+</tr>
+<tr>
+<td><code>drive(left, right)</code></td>
+<td>zie <code>Motors.drive</code></td>
+</tr>
+<tr>
+<td><code>stop()</code></td>
+<td>motoren uit</td>
+</tr>
+<tr>
+<td><code>stop_all()</code></td>
+<td>motoren, zoemer en leds uit</td>
+</tr>
+<tr>
+<td><code>beep(seconds=0.1)</code></td>
+<td>één piep</td>
+</tr>
+<tr>
+<td><code>distance(samples=1)</code></td>
+<td>afstand in cm</td>
+</tr>
+<tr>
+<td><code>voltage()</code> / <code>percent()</code> / <code>temperature()</code></td>
+<td>batterij (V, %) en chiptemperatuur (°C)</td>
+</tr>
+<tr>
+<td><code>calibrate_line(speed=30, duration=3.0)</code></td>
+<td>lijnsensor kalibreren door heen en weer te draaien</td>
+</tr>
+<tr>
+<td><code>follow_line(speed=60, kp=1/30, kd=2.0, white_line=False)</code></td>
+<td>één stap van een lijnvolger, geeft de positie 0–4000 terug</td>
+</tr>
+<tr>
+<td><code>show_status()</code></td>
+<td>toont temperatuur, spanning en percentage op het scherm</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Motoren – <code>robot.motors</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>forward(speed=50, seconds=None)</code></td>
+<td>Vooruit. Met <code>seconds</code> rijdt hij zo lang en stopt dan vanzelf.</td>
+</tr>
+<tr>
+<td><code>backward(speed=50, seconds=None)</code></td>
+<td>Achteruit.</td>
+</tr>
+<tr>
+<td><code>left(speed=30, seconds=None)</code></td>
+<td>Ter plaatse naar links draaien (linkerwiel achteruit, rechterwiel vooruit).</td>
+</tr>
+<tr>
+<td><code>right(speed=30, seconds=None)</code></td>
+<td>Ter plaatse naar rechts draaien.</td>
+</tr>
+<tr>
+<td><code>drive(left, right)</code></td>
+<td>Elk wiel apart, −100 tot +100. Hiermee maak je bochten. Alias: <code>set_motors</code>, <code>setMotor</code>.</td>
+</tr>
+<tr>
+<td><code>stop()</code></td>
+<td>Beide motoren uit.</td>
+</tr>
+<tr>
+<td><code>left_speed</code>, <code>right_speed</code></td>
+<td>De laatst ingestelde snelheden (alleen lezen).</td>
+</tr>
+</tbody>
+</table>
+<p>Waarden buiten het bereik worden afgekapt op −100 of +100.</p>
+<pre><code class="language-python">robot.drive(80, 40)          # flauwe bocht naar rechts
+robot.drive(100, -100)       # snel op de plaats draaien
+</code></pre>
+<h2>4. RGB-leds – <code>robot.leds</code></h2>
+<p>Vier leds: <strong>0</strong> linksvoor, <strong>1</strong> rechtsvoor, <strong>2</strong> rechtsachter, <strong>3</strong> linksachter. Na <code>set</code> of <code>fill</code> moet je <code>show()</code> aanroepen.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set(index, color)</code></td>
+<td>Zet één led (0–3) op een kleur.</td>
+</tr>
+<tr>
+<td><code>fill(color)</code></td>
+<td>Alle leds dezelfde kleur.</td>
+</tr>
+<tr>
+<td><code>show()</code></td>
+<td>Stuur de kleuren naar de leds.</td>
+</tr>
+<tr>
+<td><code>clear()</code></td>
+<td>Alle leds uit (zet ook meteen door).</td>
+</tr>
+<tr>
+<td><code>brightness</code></td>
+<td>Eigenschap 0.0–1.0 (standaard 0.8).</td>
+</tr>
+<tr>
+<td><code>num</code></td>
+<td>Aantal leds (4).</td>
+</tr>
+<tr>
+<td><code>wheel(pos)</code></td>
+<td>Kleur uit het kleurenwiel, <code>pos</code> 0–255.</td>
+</tr>
+<tr>
+<td><code>rainbow_step(j)</code></td>
+<td>Eén beeld van een regenboog. <code>j</code> is een teller die je zelf ophoogt. Toont meteen.</td>
+</tr>
+<tr>
+<td><code>rainbow(wait=0.02, steps=255)</code></td>
+<td>Een hele regenboog-animatie (blokkeert).</td>
+</tr>
+<tr>
+<td><code>chase(color, wait=0.05)</code></td>
+<td>Leds lichten één voor één op.</td>
+</tr>
+</tbody>
+</table>
+<p>Kleurconstanten in <code>picogo</code>: <code>BLACK, WHITE, RED, GREEN, BLUE, YELLOW, ORANGE, CYAN, PURPLE, PINK, GREY</code>. Eigen kleur: <code>(255, 100, 0)</code>.</p>
+<pre><code class="language-python">from picogo import PicoGo, RED
+robot = PicoGo()
+robot.leds.brightness = 0.3
+robot.leds.set(0, RED)
+robot.leds.show()
+</code></pre>
+<h2>5. Zoemer – <code>robot.buzzer</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>on()</code> / <code>off()</code></td>
+<td>Zoemer aan / uit.</td>
+</tr>
+<tr>
+<td><code>value(v=None)</code></td>
+<td>Zonder argument: lees de stand. Met <code>True</code>/<code>False</code>: zet aan of uit.</td>
+</tr>
+<tr>
+<td><code>beep(seconds=0.1)</code></td>
+<td>Eén piep.</td>
+</tr>
+<tr>
+<td><code>beeps(count=3, on_time=0.1, off_time=0.1)</code></td>
+<td>Meerdere piepjes.</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Scherm – <code>robot.lcd</code></h2>
+<p>Het scherm is <strong>240 × 135 pixels</strong>. Tekenen gebeurt eerst in het geheugen; pas na <code>show()</code> zie je het.
+Kleur is een <code>(r, g, b)</code>-tuple (of een RGB565-getal). Tekst is 8×8 pixels per teken: 30 tekens per regel.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fill(color)</code></td>
+<td>Vul het hele scherm.</td>
+</tr>
+<tr>
+<td><code>clear(color=BLACK)</code></td>
+<td>Zoals <code>fill</code>, standaard zwart.</td>
+</tr>
+<tr>
+<td><code>text(s, x, y, color=WHITE, scale=1)</code></td>
+<td>Tekst op (x, y) (linksboven). <code>scale=3</code> geeft grote letters.</td>
+</tr>
+<tr>
+<td><code>write_line(row, text, color=WHITE, bg=BLACK)</code></td>
+<td>Tekst op tekstregel 0–12; wist eerst die regel.</td>
+</tr>
+<tr>
+<td><code>pixel(x, y, color)</code></td>
+<td>Eén pixel. <code>pixel(x, y)</code> leest de kleur (RGB565-getal).</td>
+</tr>
+<tr>
+<td><code>line(x1, y1, x2, y2, color)</code></td>
+<td>Lijn.</td>
+</tr>
+<tr>
+<td><code>hline(x, y, w, color)</code> / <code>vline(x, y, h, color)</code></td>
+<td>Horizontale / verticale lijn.</td>
+</tr>
+<tr>
+<td><code>rect(x, y, w, h, color, f=False)</code></td>
+<td>Rechthoek; <code>f=True</code> is gevuld.</td>
+</tr>
+<tr>
+<td><code>fill_rect(x, y, w, h, color)</code></td>
+<td>Gevulde rechthoek.</td>
+</tr>
+<tr>
+<td><code>ellipse(x, y, xr, yr, color, f=False)</code></td>
+<td>Ellips of cirkel met middelpunt (x, y).</td>
+</tr>
+<tr>
+<td><code>scroll(dx, dy)</code></td>
+<td>Verschuif de inhoud (alleen in de simulator gegarandeerd; op de Pico uit <code>framebuf</code>).</td>
+</tr>
+<tr>
+<td><code>show()</code></td>
+<td>Toon het getekende beeld.</td>
+</tr>
+<tr>
+<td><code>backlight(on=True)</code></td>
+<td>Achtergrondverlichting aan/uit.</td>
+</tr>
+<tr>
+<td><code>draw_frame(title, subtitle, footer)</code></td>
+<td>Teken het standaard PicoGo-scherm met rand en titels.</td>
+</tr>
+<tr>
+<td><code>splash()</code></td>
+<td><code>draw_frame()</code> en meteen tonen.</td>
+</tr>
+<tr>
+<td><code>width</code>, <code>height</code></td>
+<td>240 en 135.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-python">lcd = robot.lcd
+lcd.clear((0, 0, 60))
+lcd.text(&quot;Hallo!&quot;, 10, 10, (255, 255, 0), 3)
+lcd.rect(10, 60, 100, 40, (0, 255, 0))
+lcd.show()
+</code></pre>
+<blockquote>
+<p>Tip: tekst en vlakken die je steeds opnieuw tekent, geven geen flikkering zolang je maar één keer <code>show()</code> per ronde aanroept.</p>
+</blockquote>
+<h2>7. Afstand – <code>robot.ultrasonic</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>distance(samples=1)</code></td>
+<td>Afstand in cm (float). Komt er geen echo terug, dan is het resultaat <code>400.0</code>. Met <code>samples=5</code> wordt de middelste van 5 metingen genomen.</td>
+</tr>
+<tr>
+<td><code>near(cm=20)</code></td>
+<td><code>True</code> als er iets dichterbij is dan <code>cm</code>.</td>
+</tr>
+<tr>
+<td><code>MAX_CM</code></td>
+<td>400.0</td>
+</tr>
+</tbody>
+</table>
+<p>Meet niet vaker dan ongeveer 40 keer per seconde.</p>
+<h2>8. IR-obstakelsensoren – <code>robot.obstacle</code></h2>
+<p>Twee sensoren voorin zien een obstakel op ongeveer 2 tot 15 cm.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>left()</code> / <code>right()</code></td>
+<td><code>True</code> als die sensor een obstakel ziet.</td>
+</tr>
+<tr>
+<td><code>any()</code> / <code>both()</code></td>
+<td>Minstens één / allebei.</td>
+</tr>
+<tr>
+<td><code>state()</code></td>
+<td><code>"none"</code>, <code>"left"</code>, <code>"right"</code> of <code>"both"</code>.</td>
+</tr>
+<tr>
+<td><code>raw()</code></td>
+<td><code>(links, rechts)</code> zoals de pinnen: <strong>0 = obstakel</strong>, 1 = vrij.</td>
+</tr>
+</tbody>
+</table>
+<h2>9. Lijnsensor – <code>robot.line</code></h2>
+<p>Vijf sensoren onder de voorkant, genummerd 0 (links) tot 4 (rechts). Een donkere lijn geeft een hoge waarde.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read_raw()</code></td>
+<td>Lijst met 5 ruwe waarden 0–1023.</td>
+</tr>
+<tr>
+<td><code>calibrate(samples=10)</code></td>
+<td>Leest de sensoren en onthoudt per sensor de laagste en hoogste waarde.</td>
+</tr>
+<tr>
+<td><code>auto_calibrate(motors, speed=30, duration=3.0)</code></td>
+<td>Draait heen en weer en kalibreert ondertussen. Zet de robot eerst op de lijn.</td>
+</tr>
+<tr>
+<td><code>reset_calibration()</code></td>
+<td>Wis de kalibratie.</td>
+</tr>
+<tr>
+<td><code>read()</code></td>
+<td>Gekalibreerde waarden 0–1000 (0 helder, 1000 donker). Zonder kalibratie wordt het volledige bereik gebruikt.</td>
+</tr>
+<tr>
+<td><code>read_line(white_line=False)</code></td>
+<td>Geeft <code>(positie, waarden)</code>. Positie 0 = lijn uiterst links, <strong>2000 = midden</strong>, 4000 = uiterst rechts. Is de lijn kwijt, dan blijft de positie aan de laatste kant.</td>
+</tr>
+<tr>
+<td><code>on_line</code></td>
+<td><code>True</code> als de laatste meting een lijn zag.</td>
+</tr>
+<tr>
+<td><code>cal_min</code>, <code>cal_max</code></td>
+<td>De kalibratiewaarden.</td>
+</tr>
+</tbody>
+</table>
+<p>Eigen lijnvolger:</p>
+<pre><code class="language-python">robot.calibrate_line()
+while True:
+    positie, waarden = robot.line.read_line()
+    fout = positie - 2000                 # negatief = lijn links
+    robot.drive(60 + fout / 40, 60 - fout / 40)
+</code></pre>
+<h2>10. IR-afstandsbediening – <code>robot.remote</code></h2>
+<p>Het afstandsbedieningetje met 21 toetsen. Toetsnamen: <code>"CH-" "CH" "CH+" "PREV" "NEXT" "PLAY" "VOL-" "VOL+" "EQ" "0" "100+" "200+" "1"</code> tot <code>"9"</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key(hold_ms=250)</code></td>
+<td>Naam van de ingedrukte toets, of <code>None</code>. Een toets blijft <code>hold_ms</code> ms actief na het laatste signaal. Roep dit vaak aan in een lus.</td>
+</tr>
+<tr>
+<td><code>code()</code></td>
+<td>Ruwe commandocode (bv. <code>0x18</code>) of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>wait_key(timeout=None)</code></td>
+<td>Wacht op een toets; <code>None</code> na <code>timeout</code> seconden.</td>
+</tr>
+<tr>
+<td><code>KEYS</code></td>
+<td>Woordenboek code → naam.</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Batterij en temperatuur – <code>robot.battery</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>voltage()</code></td>
+<td>Batterijspanning in volt.</td>
+</tr>
+<tr>
+<td><code>percent()</code></td>
+<td>Geschatte lading, 0–100 % (3,0 V = 0 %, 4,2 V = 100 %).</td>
+</tr>
+<tr>
+<td><code>temperature()</code></td>
+<td>Temperatuur van de Pico-chip in °C.</td>
+</tr>
+</tbody>
+</table>
+<h2>12. Bluetooth – <code>robot.bluetooth</code></h2>
+<p>Seriële verbinding (UART0). Standaard 115200 baud; <code>Bluetooth(baudrate=9600)</code> voor andere modules.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>any()</code></td>
+<td>Aantal bytes dat klaarstaat.</td>
+</tr>
+<tr>
+<td><code>read()</code> / <code>readline()</code></td>
+<td>Ontvangen bytes of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>write(data)</code></td>
+<td>Verstuur tekst of bytes.</td>
+</tr>
+<tr>
+<td><code>read_json()</code></td>
+<td>Volgend compleet JSON-object als <code>dict</code> (bv. <code>{"Forward": "Down"}</code>) of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>send_json(obj)</code></td>
+<td>Verstuur een dict als JSON.</td>
+</tr>
+</tbody>
+</table>
+<p>Zie voorbeeld <code>02_bluetooth.py</code>: het ontvangt de commando’s van de Waveshare-app (<code>Forward</code>, <code>Backward</code>, <code>Left</code>, <code>Right</code>, <code>Low</code>, <code>Medium</code>, <code>High</code>, <code>BZ</code>, <code>LED</code>, <code>RGB</code>).</p>
+<h2>13. Ingebouwde led – <code>robot.led</code></h2>
+<p>Een gewone <code>Pin(25, Pin.OUT)</code>: <code>robot.led.value(1)</code> aan, <code>robot.led.value(0)</code> uit, <code>robot.led.toggle()</code>.</p>
+<h2>14. Losse pinnen: <code>machine</code> en tijd</h2>
+<p>Alles uit MicroPython werkt ook in de simulator:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Ondersteund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>machine.Pin</code></td>
+<td><code>value()</code>, <code>on()</code>, <code>off()</code>, <code>toggle()</code>, <code>high()</code>, <code>low()</code></td>
+</tr>
+<tr>
+<td><code>machine.PWM</code></td>
+<td><code>freq()</code>, <code>duty_u16()</code>, <code>deinit()</code></td>
+</tr>
+<tr>
+<td><code>machine.ADC</code></td>
+<td><code>read_u16()</code> (GP26 = batterij, ADC(4) = chiptemperatuur)</td>
+</tr>
+<tr>
+<td><code>machine.UART</code></td>
+<td><code>any()</code>, <code>read()</code>, <code>readline()</code>, <code>write()</code></td>
+</tr>
+<tr>
+<td><code>time</code> / <code>utime</code></td>
+<td><code>sleep()</code>, <code>sleep_ms()</code>, <code>sleep_us()</code>, <code>ticks_ms()</code>, <code>ticks_us()</code>, <code>ticks_diff()</code>, <code>ticks_add()</code></td>
+</tr>
+<tr>
+<td><code>json</code> / <code>ujson</code>, <code>struct</code>, <code>random</code>, <code>binascii</code></td>
+<td>ja</td>
+</tr>
+</tbody>
+</table>
+<p>Niet beschikbaar in de simulator: <code>I2C</code>, <code>SPI</code>, <code>Timer</code>, interrupts (<code>Pin.irq</code>).</p>
+<h2>15. Oude Waveshare-modules</h2>
+<p>De oorspronkelijke bestanden werken nog steeds (ze gebruiken intern de nieuwe bibliotheek):</p>
+<table>
+<thead>
+<tr>
+<th>Oude module</th>
+<th>Klasse</th>
+<th>Methoden</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Motor</code></td>
+<td><code>PicoGo</code></td>
+<td><code>forward(s)</code>, <code>backward(s)</code>, <code>left(s)</code>, <code>right(s)</code>, <code>stop()</code>, <code>setMotor(l, r)</code></td>
+</tr>
+<tr>
+<td><code>ws2812</code></td>
+<td><code>NeoPixel</code></td>
+<td><code>pixels_set</code>, <code>pixels_fill</code>, <code>pixels_show</code>, <code>color_chase</code>, <code>rainbow_cycle</code>, <code>wheel</code>, kleurconstanten <code>RED</code> ...</td>
+</tr>
+<tr>
+<td><code>ST7789</code></td>
+<td><code>ST7789</code></td>
+<td>tekenfuncties zoals bij <code>robot.lcd</code>; kleuren als RGB565-getal</td>
+</tr>
+<tr>
+<td><code>TRSensor</code></td>
+<td><code>TRSensor</code></td>
+<td><code>AnalogRead</code>, <code>calibrate</code>, <code>readCalibrated</code>, <code>readLine</code>, <code>calibratedMin</code>, <code>calibratedMax</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Verschil met de oorspronkelijke code:</strong> de kalibratie bewaart nu per sensor de laagste en de hoogste waarde die ooit gezien is (de oude versie deed dat omgekeerd, waardoor de schaal kon instorten). Ook heeft de ultrasone sensor nu een time-out, zodat het programma niet blijft hangen als er geen echo komt.</p>
+</blockquote>
+<h2>16. De simulator</h2>
+<ul>
+<li><strong>▶ Uitvoeren / ■ Stop</strong>: draait het geopende bestand in de simulator (of op de Pico als je “USB-Pico” kiest).</li>
+<li><strong>Omgeving</strong>: lege arena, obstakels, doolhof en lijnbanen (ovaal, acht, parcours).</li>
+<li><strong>Gereedschap</strong>: ✋ verplaats robot en blokken (scrollwiel draait de robot), ✏️ teken zelf een lijn, ▭ blok, ● paal, 🧽 gum.</li>
+<li><strong>Sensoren</strong> (blauwe bundel = ultrasoon, oranje/rode lijnen = IR) en alle uitlezingen staan onder het tekenvlak.</li>
+<li><strong>Afstandsbediening</strong>: klik op de toetsen, of gebruik de pijltjestoetsen en cijfers.</li>
+<li><strong>Bluetooth</strong>: knoppen die dezelfde JSON-berichten sturen als de Waveshare-app, met een log.</li>
+<li><strong>Batterij en temperatuur</strong> zijn met schuifjes in te stellen; <strong>sensorruis</strong> maakt het realistischer.</li>
+</ul>
+<h3>Echte Pico gebruiken</h3>
+<ol>
+<li>Zet MicroPython op de Pico (bv. <code>RPI_PICO-20250415-v1.25.0.uf2</code> voor de Pico, <code>RPI_PICO2-...</code> voor de Pico 2) en plaats de Pico op de PicoGo.</li>
+<li>Klik <strong>🔌 Verbinden</strong> (Chrome of Edge) en kies de Pico.</li>
+<li><strong>De bibliotheek wordt automatisch naar <code>/lib</code> op de Pico gezet</strong> – bij het verbinden, voor elke run en bij “Als main.py”. De simulator controleert met een versiemerker (<code>/lib/picogo.ver</code>) of dat nodig is, dus er wordt niets onnodig opnieuw gekopieerd. Met <strong>📦 Libs → Pico</strong> forceer je een nieuwe kopie.</li>
+<li>Kies <strong>USB-Pico</strong>, druk op <strong>▶ Uitvoeren</strong>. Met <strong>📌 Als main.py</strong> start je programma voortaan zelf bij het aanzetten.</li>
+</ol>
+<h3>Verschillen tussen simulator en echte robot</h3>
+<ul>
+<li>De motoren zijn in de simulator ideaal: geen slip en geen schommelende batterijspanning. De echte robot rijdt bij lage snelheden minder netjes.</li>
+<li>De ultrasone sensor ziet in de simulator geen schuin weggekaatste echo’s.</li>
+<li>Programma’s die rechtstreeks met de pinnen van de ultrasone sensor of de IR-ontvanger werken (zelf pulsen timen) werken alleen op de echte Pico; gebruik <code>robot.ultrasonic</code> en <code>robot.remote</code>.</li>
+<li>Tijdens een programma-stop zet de simulator de motoren uit; op de echte Pico blijven ze draaien tenzij je <code>stop()</code> in een <code>finally</code> zet.</li>
+</ul>
+<h2>17. Bestanden van de bibliotheek</h2>
+<table>
+<thead>
+<tr>
+<th>Bestand</th>
+<th>Inhoud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>picogo.py</code></td>
+<td>De bibliotheek (klassen hierboven).</td>
+</tr>
+<tr>
+<td><code>picogo_drv.py</code></td>
+<td>Hardware-laag voor de echte Pico (in de simulator vervangen door een simulatie-versie).</td>
+</tr>
+<tr>
+<td><code>Motor.py</code>, <code>ws2812.py</code>, <code>ST7789.py</code>, <code>TRSensor.py</code></td>
+<td>Compatibiliteit met de oorspronkelijke Waveshare-bestanden.</td>
+</tr>
+</tbody>
+</table>
+<h2>18. Veelvoorkomende fouten</h2>
+<table>
+<thead>
+<tr>
+<th>Melding of gedrag</th>
+<th>Oorzaak en oplossing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ImportError: no module named 'picogo'</code> op de Pico</td>
+<td>Bibliotheek nog niet geüpload: klik <strong>📦 Libs → Pico</strong>.</td>
+</tr>
+<tr>
+<td>Robot rijdt door na Stop</td>
+<td>Zet <code>robot.stop_all()</code> in een <code>finally:</code>-blok.</td>
+</tr>
+<tr>
+<td>Leds doen niets</td>
+<td><code>leds.show()</code> vergeten.</td>
+</tr>
+<tr>
+<td>Scherm blijft leeg</td>
+<td><code>lcd.show()</code> vergeten.</td>
+</tr>
+<tr>
+<td>Lijnvolger draait rondjes</td>
+<td>Eerst <code>robot.calibrate_line()</code> met de robot op de lijn; bij een witte lijn <code>white_line=True</code>.</td>
+</tr>
+<tr>
+<td><code>distance()</code> geeft altijd 400</td>
+<td>Niets binnen 4 m of de sensor is niet aangesloten.</td>
+</tr>
+</tbody>
+</table></body></html>

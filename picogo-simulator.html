@@ -1,0 +1,2635 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PicoGo Klaslokaal Simulator v1.0</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<style>
+  :root{--bg:#1e1f22;--panel:#25272b;--panel2:#2b2d31;--line:#3a3d42;--text:#d7d9dc;--dim:#8b9097;--acc:#4f9cf7;--ok:#5fd38d;--err:#ff6b6b;--warn:#f0b35a;--pico:#c51a4a;--pcb:#0d4d8c;--pcb2:#093868}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:15px;margin:0 6px 0 0;font-weight:700;white-space:nowrap}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+  button:hover:not(:disabled){border-color:var(--acc)}
+  button:disabled{opacity:.45;cursor:default}
+  button.run{background:#2e7d4f;border-color:#2e7d4f;color:#fff;font-weight:600}
+  button.run:hover:not(:disabled){background:#38985f}
+  button.stop{background:#8a2d2d;border-color:#8a2d2d;color:#fff}
+  button.conn{background:var(--pico);border-color:var(--pico);color:#fff;font-weight:600}
+  button.conn.on{background:#2e7d4f;border-color:#2e7d4f}
+  button.toggle-on{background:#283c56;border-color:var(--acc);color:#fff}
+  .mode-pill{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+  .mode-pill button{border:none;background:none;padding:3px 8px;border-radius:5px;font-size:12px;color:var(--dim)}
+  .mode-pill button.active{background:var(--acc);color:#fff;font-weight:600}
+  .mode-pill button.active.usb{background:var(--pico)}
+  .hdr-sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  .hdr-group-main{display:inline-flex;align-items:center;gap:6px}
+  .hdr-group-main button{min-width:108px;text-align:center;justify-content:center}
+  button.conn.dimmed{opacity:.42;background:var(--panel2);border-color:var(--line);color:var(--dim);font-weight:400}
+  button.conn.dimmed:hover:not(:disabled){opacity:.85;color:var(--text);border-color:var(--acc)}
+  #hdrRight{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+  #status{color:var(--dim);font-size:12px;white-space:nowrap}
+  #main{flex:1;display:flex;min-height:0;overflow:hidden}
+
+  /* Zijbalk Bestanden */
+  aside{width:230px;min-width:150px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .sh{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;color:var(--dim);font-size:11px;letter-spacing:.06em;border-bottom:1px solid var(--line)}
+  .sh .btns{display:flex;gap:2px}
+  .sh .btns button{background:none;border:none;padding:2px 4px;font-size:13px;color:var(--text)}
+  .sh .btns button:hover{background:var(--panel2)}
+  .copyrow{display:flex;gap:4px;padding:5px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .copyrow button{flex:1;font-size:11px;padding:3px 5px}
+  #tree{flex:1;overflow:auto;padding:4px 0;user-select:none}
+  .row{padding:3px 8px;white-space:nowrap;cursor:pointer;font-size:13px}
+  .row:hover{background:var(--panel2)}
+  .row.sel{background:#2f3b4f}
+  .row.cur{color:var(--acc)}
+  .row.errrow{color:var(--err);cursor:default}
+  .row .tw{display:inline-block;width:14px;color:var(--dim)}
+  .root{font-weight:600;color:var(--dim);font-size:12px}
+  .root.pico{color:#ff7a9e}
+
+  /* Editor + Shell */
+  #work{flex:1;display:flex;flex-direction:column;min-width:240px}
+  #tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;min-height:33px}
+  .tab{display:flex;align-items:center;gap:6px;padding:6px 11px;border-right:1px solid var(--line);cursor:pointer;color:var(--dim);white-space:nowrap;font-size:13px}
+  .tab.on{background:#212121;color:var(--text);box-shadow:inset 0 -2px var(--acc)}
+  .tab .x{opacity:.6;padding:0 3px;border-radius:3px}
+  .tab .x:hover{background:var(--line);opacity:1}
+  .tab .dot{color:var(--warn)}
+  .tab .badge{font-size:10px;background:var(--pico);color:#fff;border-radius:3px;padding:0 4px}
+  .tab .badge.lib{background:#38598b}
+  #editorWrap{flex:1;min-height:80px;position:relative}
+  .CodeMirror{position:absolute;inset:0;height:auto;font:13.5px/1.5 "Cascadia Code",Consolas,Menlo,monospace}
+  #split{height:6px;background:var(--line);cursor:row-resize}
+  #split:hover{background:var(--acc)}
+  #term{height:210px;display:flex;flex-direction:column;background:#161719;min-height:70px}
+  #termbar{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;background:var(--panel);color:var(--dim);font-size:11px;letter-spacing:.06em}
+  #termbar button{padding:1px 8px;font-size:11px}
+  #out{flex:1;overflow:auto;padding:7px 12px;font:12.5px/1.45 "Cascadia Code",Consolas,Menlo,monospace}
+  .l{white-space:pre-wrap;word-break:break-word;min-height:0}
+  .l.err{color:var(--err)} .l.sys{color:var(--dim)} .l.cmd{color:var(--acc)} .l.ok{color:var(--ok)}
+  #inrow{display:flex;align-items:center;gap:8px;padding:5px 12px;border-top:1px solid var(--line);font:12.5px "Cascadia Code",Consolas,Menlo,monospace}
+  #ps{color:var(--ok);white-space:pre}
+  #cmd{flex:1;background:none;border:none;outline:none;color:var(--text);font:inherit}
+
+  /* Verticale splitter & Simulatiepaneel */
+  #vsplit{width:6px;background:var(--line);cursor:col-resize}
+  #vsplit:hover{background:var(--acc)}
+  #simPane{width:510px;min-width:340px;max-width:68vw;background:#1b1d20;border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  #simPane.hidden{display:none}
+  #vsplit.hidden{display:none}
+  #simHead{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  #simHead .title{font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+  #simScroll{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+
+  /* Klik-op-poort instructiebalk */
+  #wireBanner{background:#232c3d;border:1px solid #3c547a;border-radius:8px;padding:7px 10px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #wireBanner.port-mode{background:#1d352a;border-color:#3a7d5c}
+  #wireBanner.comp-mode{background:#25324a;border-color:var(--acc)}
+  #wireBanner strong{color:#fff}
+
+  /* Grove Shield PCB kaart */
+  .pcb-wrap{background:#141618;border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center}
+  .pcb-wrap svg{width:100%;max-width:475px;height:auto;display:block;user-select:none}
+  .grove-port{cursor:pointer;transition:transform .12s ease}
+  .grove-port:hover .port-housing{stroke:#ffffff;stroke-width:2}
+  .grove-port.selected .port-housing{stroke:#5fd38d;stroke-width:2.6;filter:drop-shadow(0 0 6px rgba(95,211,141,.75))}
+  .grove-port.compat .port-housing{stroke:#4f9cf7;stroke-width:2.4;filter:drop-shadow(0 0 6px rgba(79,156,247,.75))}
+  .grove-port.incompat .port-housing{stroke:#f0b35a;stroke-width:1.6;opacity:.65}
+  .grove-port.connected .port-housing{stroke:#8dd3ff;stroke-width:1.8}
+
+  /* Componentenlijst */
+  .comp-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .comp-toolbar h2{margin:0;font-size:12px;letter-spacing:.05em;color:var(--dim);text-transform:uppercase}
+  .comp-toolbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .comp-toolbar-right button{font-size:11.5px;padding:2px 7px}
+  .comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .comp-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,background .15s}
+  .comp-card.wired{border-color:#3c587a}
+  .comp-card.warn-port{border-color:var(--warn);background:#2d261d}
+  .comp-card.pick-target{border-color:var(--ok);box-shadow:0 0 0 1px rgba(95,211,141,.35)}
+  .comp-card.active-comp{border-color:var(--acc);box-shadow:0 0 0 1px rgba(79,156,247,.4)}
+  .comp-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .comp-name{font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:5px}
+  .port-badge{font-size:11px;padding:2px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line);color:var(--dim);cursor:pointer}
+  .port-badge.on{background:#1e3652;border-color:#4f9cf7;color:#bfe0ff;font-weight:600}
+  .port-badge.bad{background:#472c18;border-color:var(--warn);color:#ffd28c}
+  .comp-actions{display:flex;gap:4px;flex-wrap:wrap}
+  .comp-actions button{font-size:11px;padding:2px 6px}
+  .comp-actions button.assign-here{background:#265e41;border-color:#3b8f63;color:#fff;font-weight:600}
+  .comp-vis{background:#181a1d;border:1px solid #2f3237;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;min-height:46px;justify-content:center}
+  .comp-warn-msg{font-size:11px;color:var(--warn);line-height:1.3}
+  .empty-wired{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:12px;text-align:center;color:var(--dim);font-size:12.5px}
+
+  /* Specifieke component-visuals */
+  .led-bulb{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.25);transition:background .08s,box-shadow .08s;margin:0 auto}
+  .grove-btn-cap{width:46px;height:28px;border-radius:6px;background:#3a3f47;border:2px solid #59606b;color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+  .grove-btn-cap:active,.grove-btn-cap.pressed{background:#e05252;border-color:#ff8a8a;transform:translateY(1px)}
+  .grove-btn-cap.b2:active,.grove-btn-cap.b2.pressed{background:#4f9cf7;border-color:#9cc8ff}
+  .slider-row{display:flex;align-items:center;gap:6px;font-size:11.5px}
+  .slider-row input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
+  .slider-row .val{min-width:54px;text-align:right;font-family:Consolas,monospace;color:#bfe0ff}
+  .lcd-screen{font-family:"Cascadia Code",Consolas,monospace;font-size:12.5px;line-height:1.25;letter-spacing:.08em;padding:5px 7px;border-radius:4px;border:2px solid #2c3540;background:rgb(140,210,255);color:#0b192c;font-weight:700;white-space:pre;overflow:hidden;box-shadow:inset 0 1px 4px rgba(0,0,0,.35)}
+  .relay-box{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px}
+  .relay-ind{padding:2px 7px;border-radius:4px;font-weight:700;background:#2a2e35;color:var(--dim)}
+  .relay-ind.closed{background:#24593c;color:#8ff5bc}
+  .buzzer-ind{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px}
+  @keyframes buzzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  .buzzing{animation:buzzShake .1s infinite;color:var(--warn);font-weight:700}
+
+  /* Modals */
+  .back{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+  .back.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column}
+  .modal header{border-radius:10px 10px 0 0}
+  .mbody{overflow:auto;padding:6px 20px 18px}
+  .mbody h3{margin:16px 0 6px;font-size:14px;color:var(--acc)}
+  .mbody ul{margin:0;padding-left:20px}
+  .mbody li{margin:4px 0}
+  .mbody code,.mbody kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px Consolas,Menlo,monospace}
+  .mbody a{color:var(--acc)}
+  .yes{color:var(--ok)} .no{color:var(--err)} .mid{color:var(--warn)}
+  .mbody input[type=text]{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit;width:100%;max-width:420px}
+  .liblist{display:flex;flex-direction:column;gap:3px;margin:6px 0}
+  .libitem{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .chips button{font-size:12px;padding:2px 7px;border-radius:12px}
+  .muted{color:var(--dim);font-size:12px}
+  @media (max-width:960px){
+    aside{width:170px}
+    #simPane{width:410px;min-width:290px}
+  }
+
+  /* ===== PicoGo-simulatiepaneel ===== */
+  :root{--pico:#2f8f5b}
+  button.conn{background:#2f6fb0;border-color:#2f6fb0}
+  .pg-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:7px}
+  .pg-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pg-lbl{color:var(--dim);font-size:12px}
+  select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit;font-size:13px}
+  .pg-row .mode-pill button{font-size:12.5px}
+  .pg-row button{font-size:12.5px;padding:3px 8px}
+  .arena-wrap{position:relative;background:#0f1113;border:1px solid var(--line);border-radius:10px;padding:6px}
+  #arena{width:100%;height:auto;display:block;border-radius:6px;touch-action:none;cursor:grab;background:#ddd}
+  #arena.tool-draw,#arena.tool-block,#arena.tool-cyl,#arena.tool-erase{cursor:crosshair}
+  #arena.dragging{cursor:grabbing}
+  .arena-badge{position:absolute;right:14px;top:12px;background:rgba(20,22,26,.78);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:11.5px;color:#cfd3d8;pointer-events:none}
+  .pg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+  .pg-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .pg-card.wide{grid-column:1/-1}
+  .pg-card-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;letter-spacing:.04em;color:var(--dim);text-transform:uppercase;margin-bottom:2px}
+  .pg-card-h .muted{text-transform:none;letter-spacing:0}
+  .pg-kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+  .pg-kv span{color:var(--dim)}
+  .pg-kv b{font-family:Consolas,Menlo,monospace;font-weight:600;color:#bfe0ff}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#34383e;border:1px solid #555;vertical-align:middle}
+  .dot.on{background:#ff5b5b;border-color:#ff9a9a;box-shadow:0 0 6px #ff5b5b}
+  .dot.green{background:#1f3b2b;border-color:#3c6b50}
+  .dot.green.on{background:#5fd38d;border-color:#b6f2cf;box-shadow:0 0 6px #5fd38d}
+  .dot.buz.on{background:#f0b35a;border-color:#ffe0a8;box-shadow:0 0 6px #f0b35a}
+  .lcd-bezel{background:#08090a;border:2px solid #2c3036;border-radius:8px;padding:8px;display:flex;justify-content:center}
+  #lcdCanvas{width:100%;max-width:480px;aspect-ratio:240/135;height:auto;image-rendering:pixelated;background:#000;display:block}
+  .line-bars{display:flex;gap:6px;align-items:flex-end;height:74px}
+  .line-bars .lb{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end}
+  .line-bars .bar{width:100%;background:linear-gradient(#4f9cf7,#2d5f9e);border-radius:3px 3px 0 0;min-height:2px;transition:height .08s}
+  .line-bars .n{font:11px Consolas,monospace;color:var(--dim)}
+  .led-row{display:flex;gap:10px;justify-content:space-around;padding:4px 0}
+  .led-row .led{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:#111;transition:background .06s,box-shadow .06s;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(255,255,255,.55)}
+  .slider-row{display:flex;align-items:center;gap:6px;font-size:12px}
+  .slider-row>span:first-child{min-width:62px}
+  .slider-row input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer;min-width:60px}
+  .slider-row .val{min-width:60px;text-align:right;font-family:Consolas,monospace;color:#bfe0ff}
+  .remote{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:230px;margin:0 auto;background:#15171a;border:1px solid #2f3237;border-radius:14px;padding:8px}
+  .remote button{padding:5px 0;font-size:12px;border-radius:14px;background:#272a2f;user-select:none;touch-action:none}
+  .remote button.pressed,.remote button:active{background:#e05252;border-color:#ff8a8a;color:#fff}
+  .remote button.num{background:#303540}
+  .bt-pad{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .bt-dpad{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,34px);gap:3px}
+  .bt-dpad button{padding:0;font-size:14px;touch-action:none;user-select:none}
+  .bt-dpad .up{grid-column:2;grid-row:1}.bt-dpad .lf{grid-column:1;grid-row:2}.bt-dpad .rt{grid-column:3;grid-row:2}.bt-dpad .dn{grid-column:2;grid-row:3}
+  .bt-dpad button.pressed{background:#2e7d4f;border-color:#5fd38d;color:#fff}
+  .bt-opts{display:flex;flex-direction:column;gap:5px;flex:1;min-width:200px}
+  .bt-line{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .bt-line button{font-size:12px;padding:2px 7px}
+  .bt-line input[type=text]{flex:1;min-width:120px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 7px;font:12px Consolas,monospace}
+  .bt-line input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);background:none;border-radius:4px}
+  .bt-term{background:#101214;border:1px solid #2a2d31;border-radius:6px;height:92px;overflow:auto;padding:4px 7px;font:11.5px/1.4 Consolas,Menlo,monospace;margin-top:6px}
+  .bt-term .rx{color:#7ab8ff}.bt-term .tx{color:#7ee2a8}
+  /* handleiding */
+  .manual{max-width:900px}
+  .manual .mbody{padding:10px 24px 24px;font-size:14px;line-height:1.55}
+  .manual h1{font-size:20px;margin:14px 0 6px}.manual h2{font-size:17px;margin:22px 0 6px;color:var(--acc);border-bottom:1px solid var(--line);padding-bottom:3px}
+  .manual h3{font-size:14.5px;margin:16px 0 4px;color:#e8c36a}
+  .manual pre{background:#161719;border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow:auto;font:12.5px/1.45 Consolas,Menlo,monospace}
+  .manual pre code{background:none;border:none;padding:0}
+  .manual table{border-collapse:collapse;margin:8px 0;width:100%;font-size:13px}
+  .manual th,.manual td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+  .manual th{background:var(--panel2)}
+  .manual blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--acc);background:#1f2530;color:#cfd8e6}
+  .manual p{margin:6px 0}
+  .manual code{white-space:pre-wrap}
+
+  /* ===== Licht thema (zon/maan-knop naast Info) ===== */
+  #btnTheme{font-size:15px;padding:2px 8px;line-height:1.2}
+  :root[data-theme=light]{--bg:#f3f4f6;--panel:#ffffff;--panel2:#eceef2;--line:#cfd4dc;--text:#1f2328;--dim:#5d6672;--acc:#1f6fd1;--ok:#1f8a4c;--err:#c62828;--warn:#b26a00}
+  :root[data-theme=light] .tab.on{background:#fff}
+  :root[data-theme=light] .row.sel{background:#dbe8fb}
+  :root[data-theme=light] #term{background:#fafbfc}
+  :root[data-theme=light] #simPane{background:#eef0f4}
+  :root[data-theme=light] button.toggle-on{background:#dbe8fb;color:#0b3a7a}
+  :root[data-theme=light] .back{background:rgba(30,35,45,.45)}
+  :root[data-theme=light] .pg-kv b,:root[data-theme=light] .slider-row .val{color:#0b4a9e}
+  :root[data-theme=light] .line-bars .bar{background:linear-gradient(#3b86e0,#1f5fb0)}
+  :root[data-theme=light] .dot{background:#d5d9df;border-color:#aab1bb}
+  :root[data-theme=light] .dot.green{background:#cfe6d8;border-color:#93c4a8}
+  :root[data-theme=light] .arena-wrap{background:#dfe3ea}
+  :root[data-theme=light] .bt-term{background:#fafbfc;border-color:#cfd4dc}
+  :root[data-theme=light] .bt-term .rx{color:#1f5fb0}
+  :root[data-theme=light] .bt-term .tx{color:#1c7a45}
+  :root[data-theme=light] .led-row .led{background:#2a2d31}
+  :root[data-theme=light] .manual pre{background:#f3f5f8}
+  :root[data-theme=light] .manual h3{color:#9a6700}
+  :root[data-theme=light] .manual blockquote{background:#eaf2fd;color:#26364d}
+  :root[data-theme=light] .manual code{color:#1f2328}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🤖 PicoGo Klaslokaal</h1>
+    <div class="mode-pill" title="Kies of Uitvoeren/Stop naar de Simulator of naar de fysieke USB-Pico gaat">
+      <button id="modeSim" class="active">🧪 Simulator</button>
+      <button id="modeUsb" class="usb">🔌 USB-Pico</button>
+    </div>
+    <div class="hdr-group-main">
+      <button class="conn dimmed" id="btnConn" title="Fysieke Pico koppelen via USB (Shift+klik: alle seriële poorten)">🔌 Verbinden</button>
+      <button class="run" id="btnRun" title="Ctrl+Enter: voert de code uit op het gekozen doel (Simulator of USB-Pico)">▶ Uitvoeren</button>
+      <button class="stop" id="btnStop" title="Ctrl+C: programma stoppen" disabled>■ Stop</button>
+      <button id="btnReset" title="Herstart">↻ Herstart</button>
+    </div>
+    <span class="hdr-sep" aria-hidden="true"></span>
+    <button id="btnSave" title="Ctrl+S: bewaart het actieve bestand in de browser">💾 Opslaan</button>
+    <button id="btnDownloadPy" title="Download het actieve Python-bestand (.py) naar je computer">⬇ Download</button>
+    <button id="btnMain" title="Zet de code als /main.py op de fysieke Pico" disabled>📌 Als main.py</button>
+    <button id="btnPc" title="Een echte map op deze computer koppelen">💻 pc-map</button>
+    <div id="hdrRight">
+      <span id="status">simulator gereed</span>
+      <button id="btnTheme" title="Wissel tussen donker en licht thema">🌙</button>
+      <button id="btnInfo">ℹ Info</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <aside>
+      <div class="sh"><span>BESTANDEN</span>
+        <span class="btns">
+          <button id="bNewFile" title="Nieuw bestand">📄</button>
+          <button id="bNewDir" title="Nieuwe map">📁</button>
+          <button id="bRename" title="Hernoemen">✎</button>
+          <button id="bDel" title="Verwijderen">🗑</button>
+          <button id="bUndoF" title="Laatste bestandsactie ongedaan maken">⟲</button>
+          <button id="bUp" title="Bestand uploaden">⬆</button>
+          <button id="bRef" title="Vernieuwen">↻</button>
+        </span>
+      </div>
+      <div class="copyrow">
+        <button id="bToPico" title="Kopieer geselecteerd bestand naar USB-Pico" disabled>⬆ Naar Pico</button>
+        <button id="bFromPico" title="Kopieer van USB-Pico naar Mijn project" disabled>⬇ Van Pico</button>
+        <button id="bLibsToPico" title="Kopieer de PicoGo-bibliotheek opnieuw naar /lib op de USB-Pico (gebeurt anders automatisch)" disabled>📦 Libs → Pico</button>
+      </div>
+      <div id="tree"></div>
+      <input type="file" id="upload" multiple hidden>
+    </aside>
+
+    <section id="work">
+      <div id="tabs"></div>
+      <div id="editorWrap"><textarea id="code"></textarea></div>
+      <div id="split"></div>
+      <div id="term">
+        <div id="termbar"><span>SHELL / RUN-UITVOER</span><span><button id="bHelp">help</button> <button id="bClear">wissen</button></span></div>
+        <div id="out"></div>
+        <div id="inrow"><span id="ps">&gt;&gt;&gt; </span><input id="cmd" autocomplete="off" spellcheck="false" placeholder="typ Python-code om te testen in run-modus of druk op ▶ Uitvoeren…"></div>
+      </div>
+    </section>
+
+    <div id="vsplit"></div>
+
+
+    <section id="simPane">
+      <div id="simHead">
+        <span class="title">🤖 PicoGo Simulator</span>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+          <button id="btnMute" title="Geluid van de zoemer aan/uit">🔊</button>
+          <button id="btnSimLibs" title="Bibliotheek (/lib) beheren en naar de Pico sturen">📚 Bibliotheek</button>
+          <button id="btnManual" title="Handleiding van alle functies">📖 Handleiding</button>
+        </div>
+      </div>
+
+      <div id="simScroll">
+        <!-- Werkbalk: omgeving en gereedschap -->
+        <div class="pg-box">
+          <div class="pg-row">
+            <label class="pg-lbl" for="selScene">Omgeving</label>
+            <select id="selScene" title="Kies een parcours"></select>
+            <button id="btnRobotReset" title="Zet de robot terug op de startplek">📍 Robot terug</button>
+          </div>
+          <div class="pg-row">
+            <div class="mode-pill" id="toolPill" title="Gereedschap voor het tekenvlak">
+              <button data-tool="move" class="active" title="Robot en blokken verslepen (scrollwiel = robot draaien)">✋ Verplaats</button>
+              <button data-tool="draw" title="Teken een zwarte lijn op de vloer">✏️ Lijn</button>
+              <button data-tool="block" title="Sleep om een blok (muur) te maken">▭ Blok</button>
+              <button data-tool="cyl" title="Klik om een cilinder te plaatsen">● Paal</button>
+              <button data-tool="erase" title="Gum: wist lijnen en blokken">🧽 Gum</button>
+            </div>
+          </div>
+          <div class="pg-row">
+            <button id="btnRotL" title="Robot 15° naar links draaien">⟲</button>
+            <button id="btnRotR" title="Robot 15° naar rechts draaien">⟳</button>
+            <button id="btnClearFloor" title="Alle getekende lijnen wissen">🧹 Wis lijnen</button>
+            <button id="btnClearObs" title="Alle blokken en palen verwijderen">🗑 Wis blokken</button>
+            <button id="btnTrail" title="Spoor van de robot tonen">〰 Spoor</button>
+            <button id="btnSensVis" class="toggle-on" title="Sensorbundels tonen">📡 Sensoren</button>
+          </div>
+        </div>
+
+        <!-- Het tekenvlak -->
+        <div class="arena-wrap">
+          <canvas id="arena" width="1000" height="700"></canvas>
+          <div class="arena-badge" id="arenaBadge">robot staat stil</div>
+        </div>
+
+        <div class="pg-grid">
+          <!-- LCD -->
+          <div class="pg-card wide">
+            <div class="pg-card-h"><span>📺 Scherm (LCD 240 × 135)</span><span class="muted" id="lcdInfo"></span></div>
+            <div class="lcd-bezel"><canvas id="lcdCanvas" width="240" height="135"></canvas></div>
+          </div>
+
+          <!-- Robotstatus -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>⚙️ Motoren &amp; positie</span></div>
+            <div class="pg-kv"><span>Links</span><b id="tLeft">0 %</b></div>
+            <div class="pg-kv"><span>Rechts</span><b id="tRight">0 %</b></div>
+            <div class="pg-kv"><span>Snelheid</span><b id="tSpeed">0 cm/s</b></div>
+            <div class="pg-kv"><span>Positie</span><b id="tPos">–</b></div>
+            <div class="pg-kv"><span>Richting</span><b id="tHead">–</b></div>
+          </div>
+
+          <!-- Afstand + IR -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>📡 Afstand &amp; obstakels</span></div>
+            <div class="pg-kv"><span>Ultrasoon</span><b id="tDist">–</b></div>
+            <div class="pg-kv"><span>IR links</span><b id="tIrL"><i class="dot"></i></b></div>
+            <div class="pg-kv"><span>IR rechts</span><b id="tIrR"><i class="dot"></i></b></div>
+            <div class="pg-kv"><span>Zoemer</span><b id="tBuz"><i class="dot"></i></b></div>
+            <div class="pg-kv"><span>Pico-led (GP25)</span><b id="tLed"><i class="dot green"></i></b></div>
+          </div>
+
+          <!-- Lijnsensor -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>〰 Lijnsensor (ruw 0–1023)</span></div>
+            <div class="line-bars" id="lineBars"></div>
+          </div>
+
+          <!-- Leds -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>💡 RGB-leds</span></div>
+            <div class="led-row" id="ledRow"></div>
+            <div class="muted" style="margin-top:4px">0 = linksvoor, 1 = rechtsvoor, 2 = rechtsachter, 3 = linksachter</div>
+          </div>
+
+          <!-- Voeding -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>🔋 Batterij &amp; temperatuur</span></div>
+            <div class="slider-row"><span>Batterij</span><input type="range" id="slBatt" min="3.0" max="4.3" step="0.01" value="3.95"><span class="val" id="valBatt">3.95 V</span></div>
+            <div class="slider-row"><span>Chip</span><input type="range" id="slTemp" min="-10" max="70" step="0.5" value="24"><span class="val" id="valTemp">24.0 °C</span></div>
+            <div class="slider-row"><span>Snelheid wereld</span><select id="selSpeed"><option value="0.5">× 0,5</option><option value="1" selected>× 1</option><option value="2">× 2</option><option value="4">× 4</option></select>
+              <label style="margin-left:auto;display:flex;gap:4px;align-items:center"><input type="checkbox" id="chkNoise"> sensorruis</label></div>
+          </div>
+
+          <!-- IR-afstandsbediening -->
+          <div class="pg-card">
+            <div class="pg-card-h"><span>🎮 IR-afstandsbediening</span></div>
+            <div class="remote" id="remote"></div>
+            <div class="muted" style="margin-top:4px">Pijltjestoetsen = 2 / 4 / 6 / 8, spatie = 5, cijfers, + en − werken ook (klik eerst naast de editor).</div>
+          </div>
+
+          <!-- Bluetooth -->
+          <div class="pg-card wide">
+            <div class="pg-card-h"><span>📶 Bluetooth (UART0)</span><span class="muted">stuurt JSON zoals de Waveshare-app</span></div>
+            <div class="bt-pad">
+              <div class="bt-dpad">
+                <button data-bt="Forward" class="up">▲</button>
+                <button data-bt="Left" class="lf">◀</button>
+                <button data-bt="Right" class="rt">▶</button>
+                <button data-bt="Backward" class="dn">▼</button>
+              </div>
+              <div class="bt-opts">
+                <div class="bt-line"><span class="muted">snelheid</span><button data-btc="Low">Laag</button><button data-btc="Medium">Midden</button><button data-btc="High">Hoog</button></div>
+                <div class="bt-line"><span class="muted">zoemer</span><button data-btv="BZ|on">aan</button><button data-btv="BZ|off">uit</button><span class="muted">led</span><button data-btv="LED|on">aan</button><button data-btv="LED|off">uit</button></div>
+                <div class="bt-line"><span class="muted">RGB</span><input type="color" id="btColor" value="#ff4040"><button id="btColorSend">stuur</button></div>
+              </div>
+            </div>
+            <div class="bt-term" id="btTerm"></div>
+            <div class="bt-line" style="margin-top:4px">
+              <input type="text" id="btText" placeholder='eigen bericht, bv. {"LED":"on"}' autocomplete="off" spellcheck="false">
+              <button id="btSend">Stuur</button><button id="btClear">wis</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="back" id="infoBack">
+  <div class="modal" role="dialog" aria-label="Info">
+    <header><h1>ℹ PicoGo Klaslokaal Simulator</h1><button id="infoClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody">
+      <h3>Zo werk je</h3>
+      <ul>
+        <li>Schrijf Python in de editor, druk op <b>▶ Uitvoeren</b> (Ctrl+Enter). De virtuele PicoGo rijdt rond in het tekenvlak.</li>
+        <li>Sleep de robot en blokken, teken met <b>✏️</b> je eigen zwarte lijn, kies een omgeving of lijnbaan bovenaan het paneel.</li>
+        <li>Alle sensoren zijn live: ultrasoon, IR links/rechts, 5 lijnsensoren, batterij, temperatuur, afstandsbediening, Bluetooth.</li>
+        <li><b>📖 Handleiding</b> beschrijft alle functies. In de map <code>voorbeelden</code> staan de 13 oorspronkelijke Waveshare-programma’s, herschreven met de nieuwe bibliotheek.</li>
+      </ul>
+      <h3>Echte PicoGo gebruiken</h3>
+      <ul>
+        <li>Klik <b>🔌 Verbinden</b> (Chrome of Edge) en kies de Pico; er moet MicroPython op staan.</li>
+        <li><b>De bibliotheek wordt automatisch naar <code>/lib</code> op de Pico gezet</b>: bij het verbinden, vóór elke run en bij “Als main.py”. Er wordt alleen gekopieerd als er iets veranderd is (versiemerker <code>/lib/picogo.ver</code>).</li>
+        <li>Kies <b>🔌 USB-Pico</b> en druk op ▶ Uitvoeren. Met <b>📌 Als main.py</b> start het programma bij het aanzetten.</li>
+      </ul>
+      <h3>Bibliotheek</h3>
+      <ul>
+        <li><code>picogo.py</code> (de bibliotheek), <code>picogo_drv.py</code> (hardware-laag; in de simulator vervangen door een simulatie), en de oude namen <code>Motor.py</code>, <code>ws2812.py</code>, <code>ST7789.py</code>, <code>TRSensor.py</code>.</li>
+        <li>Bewerk je ze in de simulator (📚 /lib in de bestandsboom), dan worden ze bij de volgende run ook weer naar de Pico gestuurd.</li>
+      </ul>
+      <h3>Browser &amp; USB-status</h3>
+      <ul id="infoBrowser"></ul>
+    </div>
+  </div>
+</div>
+<div class="back" id="manualBack">
+  <div class="modal manual" role="dialog" aria-label="Handleiding">
+    <header><h1>📖 PicoGo-handleiding</h1><button id="manualClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody"><h1>PicoGo – handleiding van de bibliotheek <code>picogo</code></h1>
+<p>Deze handleiding beschrijft <strong>alle</strong> functies van de PicoGo-bibliotheek (versie 1.0). Dezelfde code werkt in de simulator en op de echte Pico.</p>
+<h2>1. Snel starten</h2>
+<pre><code class="language-python">from picogo import PicoGo
+from time import sleep
+
+robot = PicoGo()                 # de hele robot in één object
+
+robot.forward(50, seconds=1)     # 1 seconde vooruit op 50 %
+print(robot.distance(), &quot;cm&quot;)    # afstand voor de robot
+robot.leds.fill((0, 255, 0))     # alle leds groen ...
+robot.leds.show()                # ... en nu pas zichtbaar
+</code></pre>
+<ul>
+<li>Onderdelen (<code>robot.motors</code>, <code>robot.lcd</code>, ...) worden pas aangemaakt als je ze voor het eerst gebruikt.</li>
+<li>Snelheden zijn getallen van <strong>0 tot 100</strong> (procent). Een negatieve snelheid betekent achteruit.</li>
+<li>Kleuren zijn altijd een tuple <strong>(rood, groen, blauw)</strong> met waarden 0 tot 255.</li>
+<li>Sluit een programma met motoren netjes af, zodat de robot stopt als je op <strong>Stop</strong> drukt:</li>
+</ul>
+<pre><code class="language-python">try:
+    while True:
+        ...
+finally:
+    robot.stop_all()
+</code></pre>
+<h3>Overzicht van de robot</h3>
+<table>
+<thead>
+<tr>
+<th>Onderdeel</th>
+<th>Toegang</th>
+<th>Pinnen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Motoren</td>
+<td><code>robot.motors</code></td>
+<td>GP16–GP21</td>
+</tr>
+<tr>
+<td>RGB-leds (4×)</td>
+<td><code>robot.leds</code></td>
+<td>GP22</td>
+</tr>
+<tr>
+<td>Zoemer</td>
+<td><code>robot.buzzer</code></td>
+<td>GP4</td>
+</tr>
+<tr>
+<td>Scherm 240×135</td>
+<td><code>robot.lcd</code></td>
+<td>GP8–GP13 (SPI1)</td>
+</tr>
+<tr>
+<td>Ultrasone sensor</td>
+<td><code>robot.ultrasonic</code></td>
+<td>trig GP14, echo GP15</td>
+</tr>
+<tr>
+<td>IR-obstakelsensoren</td>
+<td><code>robot.obstacle</code></td>
+<td>links GP3, rechts GP2</td>
+</tr>
+<tr>
+<td>Lijnsensor (5×)</td>
+<td><code>robot.line</code></td>
+<td>GP6, GP7, GP27, GP28</td>
+</tr>
+<tr>
+<td>IR-afstandsbediening</td>
+<td><code>robot.remote</code></td>
+<td>GP5</td>
+</tr>
+<tr>
+<td>Batterij en temperatuur</td>
+<td><code>robot.battery</code></td>
+<td>GP26, ADC4</td>
+</tr>
+<tr>
+<td>Bluetooth</td>
+<td><code>robot.bluetooth</code></td>
+<td>UART0: GP0/GP1</td>
+</tr>
+<tr>
+<td>Ingebouwde led</td>
+<td><code>robot.led</code></td>
+<td>GP25</td>
+</tr>
+</tbody>
+</table>
+<h2>2. De klasse <code>PicoGo</code></h2>
+<p><code>PicoGo()</code> heeft geen parameters. Naast de onderdelen hierboven heeft hij snelkoppelingen:</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Betekenis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>forward(speed=50, seconds=None)</code></td>
+<td>zie <code>Motors.forward</code></td>
+</tr>
+<tr>
+<td><code>backward(speed=50, seconds=None)</code></td>
+<td>zie <code>Motors.backward</code></td>
+</tr>
+<tr>
+<td><code>left(speed=30, seconds=None)</code></td>
+<td>zie <code>Motors.left</code></td>
+</tr>
+<tr>
+<td><code>right(speed=30, seconds=None)</code></td>
+<td>zie <code>Motors.right</code></td>
+</tr>
+<tr>
+<td><code>drive(left, right)</code></td>
+<td>zie <code>Motors.drive</code></td>
+</tr>
+<tr>
+<td><code>stop()</code></td>
+<td>motoren uit</td>
+</tr>
+<tr>
+<td><code>stop_all()</code></td>
+<td>motoren, zoemer en leds uit</td>
+</tr>
+<tr>
+<td><code>beep(seconds=0.1)</code></td>
+<td>één piep</td>
+</tr>
+<tr>
+<td><code>distance(samples=1)</code></td>
+<td>afstand in cm</td>
+</tr>
+<tr>
+<td><code>voltage()</code> / <code>percent()</code> / <code>temperature()</code></td>
+<td>batterij (V, %) en chiptemperatuur (°C)</td>
+</tr>
+<tr>
+<td><code>calibrate_line(speed=30, duration=3.0)</code></td>
+<td>lijnsensor kalibreren door heen en weer te draaien</td>
+</tr>
+<tr>
+<td><code>follow_line(speed=60, kp=1/30, kd=2.0, white_line=False)</code></td>
+<td>één stap van een lijnvolger, geeft de positie 0–4000 terug</td>
+</tr>
+<tr>
+<td><code>show_status()</code></td>
+<td>toont temperatuur, spanning en percentage op het scherm</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Motoren – <code>robot.motors</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>forward(speed=50, seconds=None)</code></td>
+<td>Vooruit. Met <code>seconds</code> rijdt hij zo lang en stopt dan vanzelf.</td>
+</tr>
+<tr>
+<td><code>backward(speed=50, seconds=None)</code></td>
+<td>Achteruit.</td>
+</tr>
+<tr>
+<td><code>left(speed=30, seconds=None)</code></td>
+<td>Ter plaatse naar links draaien (linkerwiel achteruit, rechterwiel vooruit).</td>
+</tr>
+<tr>
+<td><code>right(speed=30, seconds=None)</code></td>
+<td>Ter plaatse naar rechts draaien.</td>
+</tr>
+<tr>
+<td><code>drive(left, right)</code></td>
+<td>Elk wiel apart, −100 tot +100. Hiermee maak je bochten. Alias: <code>set_motors</code>, <code>setMotor</code>.</td>
+</tr>
+<tr>
+<td><code>stop()</code></td>
+<td>Beide motoren uit.</td>
+</tr>
+<tr>
+<td><code>left_speed</code>, <code>right_speed</code></td>
+<td>De laatst ingestelde snelheden (alleen lezen).</td>
+</tr>
+</tbody>
+</table>
+<p>Waarden buiten het bereik worden afgekapt op −100 of +100.</p>
+<pre><code class="language-python">robot.drive(80, 40)          # flauwe bocht naar rechts
+robot.drive(100, -100)       # snel op de plaats draaien
+</code></pre>
+<h2>4. RGB-leds – <code>robot.leds</code></h2>
+<p>Vier leds: <strong>0</strong> linksvoor, <strong>1</strong> rechtsvoor, <strong>2</strong> rechtsachter, <strong>3</strong> linksachter. Na <code>set</code> of <code>fill</code> moet je <code>show()</code> aanroepen.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set(index, color)</code></td>
+<td>Zet één led (0–3) op een kleur.</td>
+</tr>
+<tr>
+<td><code>fill(color)</code></td>
+<td>Alle leds dezelfde kleur.</td>
+</tr>
+<tr>
+<td><code>show()</code></td>
+<td>Stuur de kleuren naar de leds.</td>
+</tr>
+<tr>
+<td><code>clear()</code></td>
+<td>Alle leds uit (zet ook meteen door).</td>
+</tr>
+<tr>
+<td><code>brightness</code></td>
+<td>Eigenschap 0.0–1.0 (standaard 0.8).</td>
+</tr>
+<tr>
+<td><code>num</code></td>
+<td>Aantal leds (4).</td>
+</tr>
+<tr>
+<td><code>wheel(pos)</code></td>
+<td>Kleur uit het kleurenwiel, <code>pos</code> 0–255.</td>
+</tr>
+<tr>
+<td><code>rainbow_step(j)</code></td>
+<td>Eén beeld van een regenboog. <code>j</code> is een teller die je zelf ophoogt. Toont meteen.</td>
+</tr>
+<tr>
+<td><code>rainbow(wait=0.02, steps=255)</code></td>
+<td>Een hele regenboog-animatie (blokkeert).</td>
+</tr>
+<tr>
+<td><code>chase(color, wait=0.05)</code></td>
+<td>Leds lichten één voor één op.</td>
+</tr>
+</tbody>
+</table>
+<p>Kleurconstanten in <code>picogo</code>: <code>BLACK, WHITE, RED, GREEN, BLUE, YELLOW, ORANGE, CYAN, PURPLE, PINK, GREY</code>. Eigen kleur: <code>(255, 100, 0)</code>.</p>
+<pre><code class="language-python">from picogo import PicoGo, RED
+robot = PicoGo()
+robot.leds.brightness = 0.3
+robot.leds.set(0, RED)
+robot.leds.show()
+</code></pre>
+<h2>5. Zoemer – <code>robot.buzzer</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>on()</code> / <code>off()</code></td>
+<td>Zoemer aan / uit.</td>
+</tr>
+<tr>
+<td><code>value(v=None)</code></td>
+<td>Zonder argument: lees de stand. Met <code>True</code>/<code>False</code>: zet aan of uit.</td>
+</tr>
+<tr>
+<td><code>beep(seconds=0.1)</code></td>
+<td>Eén piep.</td>
+</tr>
+<tr>
+<td><code>beeps(count=3, on_time=0.1, off_time=0.1)</code></td>
+<td>Meerdere piepjes.</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Scherm – <code>robot.lcd</code></h2>
+<p>Het scherm is <strong>240 × 135 pixels</strong>. Tekenen gebeurt eerst in het geheugen; pas na <code>show()</code> zie je het.
+Kleur is een <code>(r, g, b)</code>-tuple (of een RGB565-getal). Tekst is 8×8 pixels per teken: 30 tekens per regel.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fill(color)</code></td>
+<td>Vul het hele scherm.</td>
+</tr>
+<tr>
+<td><code>clear(color=BLACK)</code></td>
+<td>Zoals <code>fill</code>, standaard zwart.</td>
+</tr>
+<tr>
+<td><code>text(s, x, y, color=WHITE, scale=1)</code></td>
+<td>Tekst op (x, y) (linksboven). <code>scale=3</code> geeft grote letters.</td>
+</tr>
+<tr>
+<td><code>write_line(row, text, color=WHITE, bg=BLACK)</code></td>
+<td>Tekst op tekstregel 0–12; wist eerst die regel.</td>
+</tr>
+<tr>
+<td><code>pixel(x, y, color)</code></td>
+<td>Eén pixel. <code>pixel(x, y)</code> leest de kleur (RGB565-getal).</td>
+</tr>
+<tr>
+<td><code>line(x1, y1, x2, y2, color)</code></td>
+<td>Lijn.</td>
+</tr>
+<tr>
+<td><code>hline(x, y, w, color)</code> / <code>vline(x, y, h, color)</code></td>
+<td>Horizontale / verticale lijn.</td>
+</tr>
+<tr>
+<td><code>rect(x, y, w, h, color, f=False)</code></td>
+<td>Rechthoek; <code>f=True</code> is gevuld.</td>
+</tr>
+<tr>
+<td><code>fill_rect(x, y, w, h, color)</code></td>
+<td>Gevulde rechthoek.</td>
+</tr>
+<tr>
+<td><code>ellipse(x, y, xr, yr, color, f=False)</code></td>
+<td>Ellips of cirkel met middelpunt (x, y).</td>
+</tr>
+<tr>
+<td><code>scroll(dx, dy)</code></td>
+<td>Verschuif de inhoud (alleen in de simulator gegarandeerd; op de Pico uit <code>framebuf</code>).</td>
+</tr>
+<tr>
+<td><code>show()</code></td>
+<td>Toon het getekende beeld.</td>
+</tr>
+<tr>
+<td><code>backlight(on=True)</code></td>
+<td>Achtergrondverlichting aan/uit.</td>
+</tr>
+<tr>
+<td><code>draw_frame(title, subtitle, footer)</code></td>
+<td>Teken het standaard PicoGo-scherm met rand en titels.</td>
+</tr>
+<tr>
+<td><code>splash()</code></td>
+<td><code>draw_frame()</code> en meteen tonen.</td>
+</tr>
+<tr>
+<td><code>width</code>, <code>height</code></td>
+<td>240 en 135.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-python">lcd = robot.lcd
+lcd.clear((0, 0, 60))
+lcd.text(&quot;Hallo!&quot;, 10, 10, (255, 255, 0), 3)
+lcd.rect(10, 60, 100, 40, (0, 255, 0))
+lcd.show()
+</code></pre>
+<blockquote>
+<p>Tip: tekst en vlakken die je steeds opnieuw tekent, geven geen flikkering zolang je maar één keer <code>show()</code> per ronde aanroept.</p>
+</blockquote>
+<h2>7. Afstand – <code>robot.ultrasonic</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>distance(samples=1)</code></td>
+<td>Afstand in cm (float). Komt er geen echo terug, dan is het resultaat <code>400.0</code>. Met <code>samples=5</code> wordt de middelste van 5 metingen genomen.</td>
+</tr>
+<tr>
+<td><code>near(cm=20)</code></td>
+<td><code>True</code> als er iets dichterbij is dan <code>cm</code>.</td>
+</tr>
+<tr>
+<td><code>MAX_CM</code></td>
+<td>400.0</td>
+</tr>
+</tbody>
+</table>
+<p>Meet niet vaker dan ongeveer 40 keer per seconde.</p>
+<h2>8. IR-obstakelsensoren – <code>robot.obstacle</code></h2>
+<p>Twee sensoren voorin zien een obstakel op ongeveer 2 tot 15 cm.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>left()</code> / <code>right()</code></td>
+<td><code>True</code> als die sensor een obstakel ziet.</td>
+</tr>
+<tr>
+<td><code>any()</code> / <code>both()</code></td>
+<td>Minstens één / allebei.</td>
+</tr>
+<tr>
+<td><code>state()</code></td>
+<td><code>"none"</code>, <code>"left"</code>, <code>"right"</code> of <code>"both"</code>.</td>
+</tr>
+<tr>
+<td><code>raw()</code></td>
+<td><code>(links, rechts)</code> zoals de pinnen: <strong>0 = obstakel</strong>, 1 = vrij.</td>
+</tr>
+</tbody>
+</table>
+<h2>9. Lijnsensor – <code>robot.line</code></h2>
+<p>Vijf sensoren onder de voorkant, genummerd 0 (links) tot 4 (rechts). Een donkere lijn geeft een hoge waarde.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read_raw()</code></td>
+<td>Lijst met 5 ruwe waarden 0–1023.</td>
+</tr>
+<tr>
+<td><code>calibrate(samples=10)</code></td>
+<td>Leest de sensoren en onthoudt per sensor de laagste en hoogste waarde.</td>
+</tr>
+<tr>
+<td><code>auto_calibrate(motors, speed=30, duration=3.0)</code></td>
+<td>Draait heen en weer en kalibreert ondertussen. Zet de robot eerst op de lijn.</td>
+</tr>
+<tr>
+<td><code>reset_calibration()</code></td>
+<td>Wis de kalibratie.</td>
+</tr>
+<tr>
+<td><code>read()</code></td>
+<td>Gekalibreerde waarden 0–1000 (0 helder, 1000 donker). Zonder kalibratie wordt het volledige bereik gebruikt.</td>
+</tr>
+<tr>
+<td><code>read_line(white_line=False)</code></td>
+<td>Geeft <code>(positie, waarden)</code>. Positie 0 = lijn uiterst links, <strong>2000 = midden</strong>, 4000 = uiterst rechts. Is de lijn kwijt, dan blijft de positie aan de laatste kant.</td>
+</tr>
+<tr>
+<td><code>on_line</code></td>
+<td><code>True</code> als de laatste meting een lijn zag.</td>
+</tr>
+<tr>
+<td><code>cal_min</code>, <code>cal_max</code></td>
+<td>De kalibratiewaarden.</td>
+</tr>
+</tbody>
+</table>
+<p>Eigen lijnvolger:</p>
+<pre><code class="language-python">robot.calibrate_line()
+while True:
+    positie, waarden = robot.line.read_line()
+    fout = positie - 2000                 # negatief = lijn links
+    robot.drive(60 + fout / 40, 60 - fout / 40)
+</code></pre>
+<h2>10. IR-afstandsbediening – <code>robot.remote</code></h2>
+<p>Het afstandsbedieningetje met 21 toetsen. Toetsnamen: <code>"CH-" "CH" "CH+" "PREV" "NEXT" "PLAY" "VOL-" "VOL+" "EQ" "0" "100+" "200+" "1"</code> tot <code>"9"</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key(hold_ms=250)</code></td>
+<td>Naam van de ingedrukte toets, of <code>None</code>. Een toets blijft <code>hold_ms</code> ms actief na het laatste signaal. Roep dit vaak aan in een lus.</td>
+</tr>
+<tr>
+<td><code>code()</code></td>
+<td>Ruwe commandocode (bv. <code>0x18</code>) of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>wait_key(timeout=None)</code></td>
+<td>Wacht op een toets; <code>None</code> na <code>timeout</code> seconden.</td>
+</tr>
+<tr>
+<td><code>KEYS</code></td>
+<td>Woordenboek code → naam.</td>
+</tr>
+</tbody>
+</table>
+<h2>11. Batterij en temperatuur – <code>robot.battery</code></h2>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>voltage()</code></td>
+<td>Batterijspanning in volt.</td>
+</tr>
+<tr>
+<td><code>percent()</code></td>
+<td>Geschatte lading, 0–100 % (3,0 V = 0 %, 4,2 V = 100 %).</td>
+</tr>
+<tr>
+<td><code>temperature()</code></td>
+<td>Temperatuur van de Pico-chip in °C.</td>
+</tr>
+</tbody>
+</table>
+<h2>12. Bluetooth – <code>robot.bluetooth</code></h2>
+<p>Seriële verbinding (UART0). Standaard 115200 baud; <code>Bluetooth(baudrate=9600)</code> voor andere modules.</p>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Beschrijving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>any()</code></td>
+<td>Aantal bytes dat klaarstaat.</td>
+</tr>
+<tr>
+<td><code>read()</code> / <code>readline()</code></td>
+<td>Ontvangen bytes of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>write(data)</code></td>
+<td>Verstuur tekst of bytes.</td>
+</tr>
+<tr>
+<td><code>read_json()</code></td>
+<td>Volgend compleet JSON-object als <code>dict</code> (bv. <code>{"Forward": "Down"}</code>) of <code>None</code>.</td>
+</tr>
+<tr>
+<td><code>send_json(obj)</code></td>
+<td>Verstuur een dict als JSON.</td>
+</tr>
+</tbody>
+</table>
+<p>Zie voorbeeld <code>02_bluetooth.py</code>: het ontvangt de commando’s van de Waveshare-app (<code>Forward</code>, <code>Backward</code>, <code>Left</code>, <code>Right</code>, <code>Low</code>, <code>Medium</code>, <code>High</code>, <code>BZ</code>, <code>LED</code>, <code>RGB</code>).</p>
+<h2>13. Ingebouwde led – <code>robot.led</code></h2>
+<p>Een gewone <code>Pin(25, Pin.OUT)</code>: <code>robot.led.value(1)</code> aan, <code>robot.led.value(0)</code> uit, <code>robot.led.toggle()</code>.</p>
+<h2>14. Losse pinnen: <code>machine</code> en tijd</h2>
+<p>Alles uit MicroPython werkt ook in de simulator:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Ondersteund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>machine.Pin</code></td>
+<td><code>value()</code>, <code>on()</code>, <code>off()</code>, <code>toggle()</code>, <code>high()</code>, <code>low()</code></td>
+</tr>
+<tr>
+<td><code>machine.PWM</code></td>
+<td><code>freq()</code>, <code>duty_u16()</code>, <code>deinit()</code></td>
+</tr>
+<tr>
+<td><code>machine.ADC</code></td>
+<td><code>read_u16()</code> (GP26 = batterij, ADC(4) = chiptemperatuur)</td>
+</tr>
+<tr>
+<td><code>machine.UART</code></td>
+<td><code>any()</code>, <code>read()</code>, <code>readline()</code>, <code>write()</code></td>
+</tr>
+<tr>
+<td><code>time</code> / <code>utime</code></td>
+<td><code>sleep()</code>, <code>sleep_ms()</code>, <code>sleep_us()</code>, <code>ticks_ms()</code>, <code>ticks_us()</code>, <code>ticks_diff()</code>, <code>ticks_add()</code></td>
+</tr>
+<tr>
+<td><code>json</code> / <code>ujson</code>, <code>struct</code>, <code>random</code>, <code>binascii</code></td>
+<td>ja</td>
+</tr>
+</tbody>
+</table>
+<p>Niet beschikbaar in de simulator: <code>I2C</code>, <code>SPI</code>, <code>Timer</code>, interrupts (<code>Pin.irq</code>).</p>
+<h2>15. Oude Waveshare-modules</h2>
+<p>De oorspronkelijke bestanden werken nog steeds (ze gebruiken intern de nieuwe bibliotheek):</p>
+<table>
+<thead>
+<tr>
+<th>Oude module</th>
+<th>Klasse</th>
+<th>Methoden</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Motor</code></td>
+<td><code>PicoGo</code></td>
+<td><code>forward(s)</code>, <code>backward(s)</code>, <code>left(s)</code>, <code>right(s)</code>, <code>stop()</code>, <code>setMotor(l, r)</code></td>
+</tr>
+<tr>
+<td><code>ws2812</code></td>
+<td><code>NeoPixel</code></td>
+<td><code>pixels_set</code>, <code>pixels_fill</code>, <code>pixels_show</code>, <code>color_chase</code>, <code>rainbow_cycle</code>, <code>wheel</code>, kleurconstanten <code>RED</code> ...</td>
+</tr>
+<tr>
+<td><code>ST7789</code></td>
+<td><code>ST7789</code></td>
+<td>tekenfuncties zoals bij <code>robot.lcd</code>; kleuren als RGB565-getal</td>
+</tr>
+<tr>
+<td><code>TRSensor</code></td>
+<td><code>TRSensor</code></td>
+<td><code>AnalogRead</code>, <code>calibrate</code>, <code>readCalibrated</code>, <code>readLine</code>, <code>calibratedMin</code>, <code>calibratedMax</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Verschil met de oorspronkelijke code:</strong> de kalibratie bewaart nu per sensor de laagste en de hoogste waarde die ooit gezien is (de oude versie deed dat omgekeerd, waardoor de schaal kon instorten). Ook heeft de ultrasone sensor nu een time-out, zodat het programma niet blijft hangen als er geen echo komt.</p>
+</blockquote>
+<h2>16. De simulator</h2>
+<ul>
+<li><strong>▶ Uitvoeren / ■ Stop</strong>: draait het geopende bestand in de simulator (of op de Pico als je “USB-Pico” kiest).</li>
+<li><strong>Omgeving</strong>: lege arena, obstakels, doolhof en lijnbanen (ovaal, acht, parcours).</li>
+<li><strong>Gereedschap</strong>: ✋ verplaats robot en blokken (scrollwiel draait de robot), ✏️ teken zelf een lijn, ▭ blok, ● paal, 🧽 gum.</li>
+<li><strong>Sensoren</strong> (blauwe bundel = ultrasoon, oranje/rode lijnen = IR) en alle uitlezingen staan onder het tekenvlak.</li>
+<li><strong>Afstandsbediening</strong>: klik op de toetsen, of gebruik de pijltjestoetsen en cijfers.</li>
+<li><strong>Bluetooth</strong>: knoppen die dezelfde JSON-berichten sturen als de Waveshare-app, met een log.</li>
+<li><strong>Batterij en temperatuur</strong> zijn met schuifjes in te stellen; <strong>sensorruis</strong> maakt het realistischer.</li>
+</ul>
+<h3>Echte Pico gebruiken</h3>
+<ol>
+<li>Zet MicroPython op de Pico (bv. <code>RPI_PICO-20250415-v1.25.0.uf2</code> voor de Pico, <code>RPI_PICO2-...</code> voor de Pico 2) en plaats de Pico op de PicoGo.</li>
+<li>Klik <strong>🔌 Verbinden</strong> (Chrome of Edge) en kies de Pico.</li>
+<li><strong>De bibliotheek wordt automatisch naar <code>/lib</code> op de Pico gezet</strong> – bij het verbinden, voor elke run en bij “Als main.py”. De simulator controleert met een versiemerker (<code>/lib/picogo.ver</code>) of dat nodig is, dus er wordt niets onnodig opnieuw gekopieerd. Met <strong>📦 Libs → Pico</strong> forceer je een nieuwe kopie.</li>
+<li>Kies <strong>USB-Pico</strong>, druk op <strong>▶ Uitvoeren</strong>. Met <strong>📌 Als main.py</strong> start je programma voortaan zelf bij het aanzetten.</li>
+</ol>
+<h3>Verschillen tussen simulator en echte robot</h3>
+<ul>
+<li>De motoren zijn in de simulator ideaal: geen slip en geen schommelende batterijspanning. De echte robot rijdt bij lage snelheden minder netjes.</li>
+<li>De ultrasone sensor ziet in de simulator geen schuin weggekaatste echo’s.</li>
+<li>Programma’s die rechtstreeks met de pinnen van de ultrasone sensor of de IR-ontvanger werken (zelf pulsen timen) werken alleen op de echte Pico; gebruik <code>robot.ultrasonic</code> en <code>robot.remote</code>.</li>
+<li>Tijdens een programma-stop zet de simulator de motoren uit; op de echte Pico blijven ze draaien tenzij je <code>stop()</code> in een <code>finally</code> zet.</li>
+</ul>
+<h2>17. Bestanden van de bibliotheek</h2>
+<table>
+<thead>
+<tr>
+<th>Bestand</th>
+<th>Inhoud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>picogo.py</code></td>
+<td>De bibliotheek (klassen hierboven).</td>
+</tr>
+<tr>
+<td><code>picogo_drv.py</code></td>
+<td>Hardware-laag voor de echte Pico (in de simulator vervangen door een simulatie-versie).</td>
+</tr>
+<tr>
+<td><code>Motor.py</code>, <code>ws2812.py</code>, <code>ST7789.py</code>, <code>TRSensor.py</code></td>
+<td>Compatibiliteit met de oorspronkelijke Waveshare-bestanden.</td>
+</tr>
+</tbody>
+</table>
+<h2>18. Veelvoorkomende fouten</h2>
+<table>
+<thead>
+<tr>
+<th>Melding of gedrag</th>
+<th>Oorzaak en oplossing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ImportError: no module named 'picogo'</code> op de Pico</td>
+<td>Bibliotheek nog niet geüpload: klik <strong>📦 Libs → Pico</strong>.</td>
+</tr>
+<tr>
+<td>Robot rijdt door na Stop</td>
+<td>Zet <code>robot.stop_all()</code> in een <code>finally:</code>-blok.</td>
+</tr>
+<tr>
+<td>Leds doen niets</td>
+<td><code>leds.show()</code> vergeten.</td>
+</tr>
+<tr>
+<td>Scherm blijft leeg</td>
+<td><code>lcd.show()</code> vergeten.</td>
+</tr>
+<tr>
+<td>Lijnvolger draait rondjes</td>
+<td>Eerst <code>robot.calibrate_line()</code> met de robot op de lijn; bij een witte lijn <code>white_line=True</code>.</td>
+</tr>
+<tr>
+<td><code>distance()</code> geeft altijd 400</td>
+<td>Niets binnen 4 m of de sensor is niet aangesloten.</td>
+</tr>
+</tbody>
+</table></div>
+  </div>
+</div>
+<!-- Bibliotheken Modal -->
+<div class="back" id="libBack">
+  <div class="modal" role="dialog" aria-label="Bibliotheken">
+    <header><h1>📚 Bibliotheken (/lib)</h1><button id="libClose" style="margin-left:auto">Sluiten ✕</button></header>
+    <div class="mbody">
+      <h3>PicoGo-bibliotheek (wordt automatisch op de Pico gezet)</h3>
+      <div class="liblist" id="simLibList"></div>
+
+      <h3>Geïnstalleerd op de fysieke USB-Pico (/lib) <button id="libRefresh" style="margin-left:8px;padding:0 8px">↻</button></h3>
+      <div class="liblist" id="libInstalled"><span class="muted">niet verbonden met USB-Pico</span></div>
+
+      <h3>Eigen .py / .mpy bestand toevoegen</h3>
+      <button id="libUpload">⬆ .py / .mpy kiezen voor /lib</button>
+      <input type="file" id="libFile" multiple accept=".py,.mpy" hidden>
+      <div id="libMsg" class="muted" style="margin-top:10px;white-space:pre-wrap"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Thema-knop: staat los van CodeMirror en de rest, zodat hij altijd werkt */
+(function(){
+  function cur(){ return document.documentElement.getAttribute('data-theme')==='light'?'light':'dark'; }
+  window.pgSyncEditorTheme=function(){
+    try{ if(typeof cm!=='undefined') cm.setOption('theme', cur()==='light'?'default':'material-darker'); }catch(e){}
+  };
+  function apply(t){
+    document.documentElement.setAttribute('data-theme',t);
+    var b=document.getElementById('btnTheme');
+    if(b){ b.textContent=t==='light'?'\u2600\uFE0F':'\uD83C\uDF19';
+      b.title=t==='light'?'Licht thema actief \u2013 klik voor donker':'Donker thema actief \u2013 klik voor licht'; }
+    window.pgSyncEditorTheme();
+    try{ localStorage.setItem('picogo_theme',t); }catch(e){}
+  }
+  var t='dark'; try{ t=localStorage.getItem('picogo_theme')||'dark'; }catch(e){}
+  apply(t);
+  var b=document.getElementById('btnTheme');
+  if(b) b.addEventListener('click',function(ev){ ev.preventDefault(); apply(cur()==='light'?'dark':'light'); });
+})();
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script>
+const EMBEDDED_LIBS = {"Motor.py": "\"\"\"Motor.py - compatibiliteit met de oorspronkelijke Waveshare-bibliotheek.\n\n    from Motor import PicoGo\n    M = PicoGo()\n    M.forward(50); M.left(20); M.setMotor(30, -30); M.stop()\n\nNieuwe programma's gebruiken beter:  from picogo import PicoGo\n\"\"\"\nfrom picogo import Motors as PicoGo\n", "ST7789.py": "\"\"\"ST7789.py - compatibiliteit met de oorspronkelijke Waveshare-bibliotheek.\n\n    from ST7789 import ST7789\n    lcd = ST7789()\n    lcd.fill(0xF232); lcd.text(\"Hallo\", 10, 10, 0xFFFF); lcd.show()\n\nKleuren zijn hier kant-en-klare RGB565-getallen (bytes verwisseld) zoals vroeger;\n(r, g, b)-tuples werken ook.  Nieuwe programma's gebruiken beter  robot.lcd.\n\"\"\"\nfrom picogo import Lcd\n\n\nclass ST7789(Lcd):\n    def __init__(self):\n        Lcd.__init__(self)\n        self.WHITE = 0xFFFF\n        self.BLACK = 0x0000\n        self.GREEN = 0x001F\n        self.RED = 0xF800\n        self.BLUE = 0xFF00\n        self.GBLUE = 0x07FF\n        self.YELLOW = 0xFFE0\n", "TRSensor.py": "\"\"\"TRSensor.py - compatibiliteit met de oorspronkelijke Waveshare-bibliotheek.\n\n    from TRSensor import TRSensor\n    TRS = TRSensor()\n    TRS.calibrate()\n    position, sensors = TRS.readLine()\n\nNieuwe programma's gebruiken beter:  robot.line  (zie picogo.py)\n\"\"\"\nfrom picogo import LineSensor\n\n\nclass TRSensor(LineSensor):\n    numSensors = 5\n\n    @property\n    def calibratedMin(self):\n        return self.cal_min\n\n    @property\n    def calibratedMax(self):\n        return self.cal_max\n\n    @property\n    def last_value(self):\n        return self.last_position\n\n    def AnalogRead(self):\n        return self.read_raw()\n\n    def readCalibrated(self):\n        return self.read()\n\n    def readLine(self, white_line=0):\n        return self.read_line(white_line)\n", "picogo.py": "\"\"\"\npicogo.py - bibliotheek voor de Waveshare PicoGo (Raspberry Pi Pico)\nVersie 1.0.0\n\nSnel starten:\n\n    from picogo import PicoGo\n    robot = PicoGo()\n\n    robot.forward(50, seconds=1)          # 1 seconde vooruit met 50 % snelheid\n    print(robot.distance(), \"cm\")         # afstand voor de robot\n    robot.leds.fill((0, 255, 0))          # alle leds groen\n    robot.leds.show()\n\nAlle onderdelen (motors, leds, lcd, ...) worden pas aangemaakt als je ze voor het\neerst gebruikt.  De volledige handleiding staat in de simulator (knop \"Handleiding\").\n\nDezelfde code werkt in de simulator en op de echte PicoGo.\n\"\"\"\nimport time\nimport json\nfrom machine import Pin, ADC, UART\nimport picogo_drv as _drv\n\n__version__ = \"1.0.0\"\n\n# --------------------------------------------------------------------------\n# Kleuren: overal een (rood, groen, blauw)-tuple met waarden 0..255\n# --------------------------------------------------------------------------\nBLACK = (0, 0, 0)\nWHITE = (255, 255, 255)\nRED = (255, 0, 0)\nGREEN = (0, 255, 0)\nBLUE = (0, 0, 255)\nYELLOW = (255, 180, 0)\nORANGE = (255, 90, 0)\nCYAN = (0, 255, 255)\nPURPLE = (180, 0, 255)\nPINK = (255, 60, 150)\nGREY = (110, 110, 110)\n\nrgb565 = _drv.color565          # (r, g, b) -> getal voor het LCD (voor wie dat wil)\n\nsleep = time.sleep\nsleep_ms = time.sleep_ms\nticks_ms = time.ticks_ms\nticks_diff = time.ticks_diff\n\n\ndef _clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n\n\ndef _rgb(color):\n    \"\"\"Controleer een kleur en maak er een tuple van 3 gehele getallen 0..255 van.\"\"\"\n    r, g, b = color\n    return (_clamp(int(r), 0, 255), _clamp(int(g), 0, 255), _clamp(int(b), 0, 255))\n\n\n# --------------------------------------------------------------------------\n# Motoren\n# --------------------------------------------------------------------------\nclass Motors:\n    \"\"\"De twee wielmotoren.  Snelheid is een getal van 0 tot 100 (procent);\n    een negatieve snelheid draait de motor achteruit.\"\"\"\n\n    def __init__(self):\n        self._drv = _drv.MotorDriver()\n        self.left_speed = 0\n        self.right_speed = 0\n\n    def drive(self, left, right):\n        \"\"\"Stel beide motoren apart in: -100 (vol achteruit) .. +100 (vol vooruit).\"\"\"\n        left = _clamp(left, -100, 100)\n        right = _clamp(right, -100, 100)\n        self._drv.set(left, right)\n        self.left_speed = left\n        self.right_speed = right\n\n    set_motors = drive      # alternatieve naam\n    setMotor = drive        # naam uit de oorspronkelijke Waveshare-bibliotheek\n\n    def _timed(self, seconds):\n        if seconds is not None:\n            time.sleep(seconds)\n            self.stop()\n\n    def forward(self, speed=50, seconds=None):\n        \"\"\"Rij vooruit.  Met seconds=2 rijdt hij 2 s en stopt daarna vanzelf.\"\"\"\n        self.drive(speed, speed)\n        self._timed(seconds)\n\n    def backward(self, speed=50, seconds=None):\n        \"\"\"Rij achteruit.\"\"\"\n        self.drive(-speed, -speed)\n        self._timed(seconds)\n\n    def left(self, speed=30, seconds=None):\n        \"\"\"Draai ter plaatse naar links (linkerwiel achteruit, rechterwiel vooruit).\"\"\"\n        self.drive(-speed, speed)\n        self._timed(seconds)\n\n    def right(self, speed=30, seconds=None):\n        \"\"\"Draai ter plaatse naar rechts.\"\"\"\n        self.drive(speed, -speed)\n        self._timed(seconds)\n\n    def stop(self):\n        \"\"\"Zet beide motoren uit.\"\"\"\n        self._drv.stop()\n        self.left_speed = 0\n        self.right_speed = 0\n\n\n# --------------------------------------------------------------------------\n# Zoemer\n# --------------------------------------------------------------------------\nclass Buzzer:\n    \"\"\"Actieve zoemer op GP4 (één vaste toon).\"\"\"\n\n    def __init__(self, pin=4):\n        self._pin = Pin(pin, Pin.OUT)\n        self._pin.value(0)\n\n    def on(self):\n        self._pin.value(1)\n\n    def off(self):\n        self._pin.value(0)\n\n    def value(self, v=None):\n        if v is None:\n            return self._pin.value()\n        self._pin.value(1 if v else 0)\n\n    def beep(self, seconds=0.1):\n        \"\"\"Eén piep van 'seconds' seconden.\"\"\"\n        self.on()\n        time.sleep(seconds)\n        self.off()\n\n    def beeps(self, count=3, on_time=0.1, off_time=0.1):\n        \"\"\"Meerdere piepjes na elkaar.\"\"\"\n        for i in range(count):\n            self.beep(on_time)\n            if i < count - 1:\n                time.sleep(off_time)\n\n\n# --------------------------------------------------------------------------\n# De 4 RGB-leds (WS2812 / NeoPixel)\n# --------------------------------------------------------------------------\nclass Leds:\n    \"\"\"De vier RGB-leds.  Leds 0 en 1 zitten voorin (links, rechts), 2 en 3 achterin\n    (rechts, links).  Na set()/fill() moet je show() aanroepen om het te zien.\"\"\"\n\n    # kleuren zoals in de oorspronkelijke bibliotheek (geel is wat oranjer voor een WS2812)\n    BLACK = (0, 0, 0)\n    RED = (255, 0, 0)\n    YELLOW = (255, 150, 0)\n    GREEN = (0, 255, 0)\n    CYAN = (0, 255, 255)\n    BLUE = (0, 0, 255)\n    PURPLE = (180, 0, 255)\n    WHITE = (255, 255, 255)\n    COLORS = (BLACK, RED, YELLOW, GREEN, CYAN, BLUE, PURPLE, WHITE)\n\n    def __init__(self, num=4, brightness=0.8, pin=22):\n        self.num = num\n        self.brightness = brightness       # 0.0 .. 1.0\n        self._px = [(0, 0, 0)] * num\n        self._drv = _drv.NeoPixelDriver(pin, num)\n\n    def set(self, index, color):\n        \"\"\"Zet led 'index' (0..3) op een kleur (r, g, b).\"\"\"\n        self._px[index] = _rgb(color)\n\n    def fill(self, color):\n        \"\"\"Zet alle leds op dezelfde kleur.\"\"\"\n        c = _rgb(color)\n        self._px = [c] * self.num\n\n    def show(self):\n        \"\"\"Stuur de ingestelde kleuren naar de leds.\"\"\"\n        k = self.brightness\n        out = []\n        for r, g, b in self._px:\n            out.append((int(r * k), int(g * k), int(b * k)))\n        self._drv.write(out)\n\n    def clear(self):\n        \"\"\"Alle leds uit.\"\"\"\n        self.fill((0, 0, 0))\n        self.show()\n\n    def wheel(self, pos):\n        \"\"\"Kleurenwiel: pos 0..255 geeft een kleur die van rood via groen en blauw\n        weer naar rood loopt.\"\"\"\n        if pos < 0 or pos > 255:\n            return (0, 0, 0)\n        if pos < 85:\n            return (255 - pos * 3, pos * 3, 0)\n        if pos < 170:\n            pos -= 85\n            return (0, 255 - pos * 3, pos * 3)\n        pos -= 170\n        return (pos * 3, 0, 255 - pos * 3)\n\n    def rainbow_step(self, j):\n        \"\"\"Eén beeld van een regenboog-animatie (j = teller, mag oneindig oplopen).\n        Handig in een while-lus: leds.rainbow_step(teller); teller += 1\"\"\"\n        for i in range(self.num):\n            self._px[i] = self.wheel(((i * 256 // self.num) + j) & 255)\n        self.show()\n\n    def rainbow(self, wait=0.02, steps=255):\n        \"\"\"Speel één volledige regenboog-animatie af (blokkeert tot hij klaar is).\"\"\"\n        for j in range(steps):\n            self.rainbow_step(j)\n            time.sleep(wait)\n\n    def chase(self, color, wait=0.05):\n        \"\"\"Laat de leds één voor één oplichten in 'color'.\"\"\"\n        for i in range(self.num):\n            self.set(i, color)\n            time.sleep(wait)\n            self.show()\n        time.sleep(0.2)\n\n    # namen uit de oorspronkelijke bibliotheek (ws2812.NeoPixel)\n    def pixels_set(self, i, color):\n        self.set(i, color)\n\n    def pixels_fill(self, color):\n        self.fill(color)\n\n    def pixels_show(self):\n        self.show()\n\n    def color_chase(self, color, wait):\n        self.chase(color, wait)\n\n    def rainbow_cycle(self, wait):\n        self.rainbow(wait)\n\n\n# --------------------------------------------------------------------------\n# Batterij en temperatuur\n# --------------------------------------------------------------------------\nclass Battery:\n    \"\"\"Meet de batterijspanning (via GP26) en de temperatuur van de Pico-chip.\"\"\"\n\n    def __init__(self):\n        self._bat = ADC(Pin(26))\n        self._temp = ADC(4)\n\n    def voltage(self):\n        \"\"\"Batterijspanning in volt (de PicoGo meet via een spanningsdeler 1:2).\"\"\"\n        return self._bat.read_u16() * 3.3 / 65535 * 2\n\n    def percent(self):\n        \"\"\"Geschatte lading in procent (3,0 V = 0 %, 4,2 V = 100 %).\"\"\"\n        return _clamp((self.voltage() - 3.0) * 100 / 1.2, 0, 100)\n\n    def temperature(self):\n        \"\"\"Temperatuur van de RP2040-chip in graden Celsius.\"\"\"\n        reading = self._temp.read_u16() * 3.3 / 65535\n        return 27 - (reading - 0.706) / 0.001721\n\n\n# --------------------------------------------------------------------------\n# Ultrasone afstandssensor\n# --------------------------------------------------------------------------\nclass Ultrasonic:\n    \"\"\"HC-SR04 afstandssensor aan de voorkant (trig GP14, echo GP15).\"\"\"\n\n    MAX_CM = 400.0\n\n    def __init__(self, trig=14, echo=15):\n        self._drv = _drv.UltrasonicDriver(trig, echo)\n\n    def distance(self, samples=1):\n        \"\"\"Afstand tot het object voor de robot, in cm (float).\n        Komt er geen echo terug (niets binnen 4 m), dan krijg je 400.0.\n        Met samples=5 wordt de middelste van 5 metingen genomen (minder uitschieters).\"\"\"\n        if samples <= 1:\n            return self._one()\n        vals = sorted([self._one() for _ in range(samples)])\n        return vals[len(vals) // 2]\n\n    def _one(self):\n        d = self._drv.measure()\n        if d is None or d > self.MAX_CM:\n            return self.MAX_CM\n        return d\n\n    def near(self, cm=20):\n        \"\"\"True als er een object dichterbij is dan 'cm' centimeter.\"\"\"\n        return self.distance() < cm\n\n\n# --------------------------------------------------------------------------\n# Infrarood-obstakelsensoren (links en rechts voorin)\n# --------------------------------------------------------------------------\nclass ObstacleSensor:\n    \"\"\"Twee IR-sensoren die een obstakel vlak voor de robot (ongeveer 2-15 cm)\n    links of rechts detecteren.\"\"\"\n\n    def __init__(self, left_pin=3, right_pin=2):\n        self._drv = _drv.ObstacleDriver(left_pin, right_pin)\n\n    def raw(self):\n        \"\"\"(links, rechts) zoals de pinnen: 0 = obstakel, 1 = vrij.\"\"\"\n        return self._drv.read()\n\n    def left(self):\n        \"\"\"True als de linker sensor een obstakel ziet.\"\"\"\n        return self._drv.read()[0] == 0\n\n    def right(self):\n        \"\"\"True als de rechter sensor een obstakel ziet.\"\"\"\n        return self._drv.read()[1] == 0\n\n    def any(self):\n        \"\"\"True als minstens één sensor een obstakel ziet.\"\"\"\n        l, r = self._drv.read()\n        return l == 0 or r == 0\n\n    def both(self):\n        \"\"\"True als beide sensoren een obstakel zien.\"\"\"\n        l, r = self._drv.read()\n        return l == 0 and r == 0\n\n    def state(self):\n        \"\"\"'none', 'left', 'right' of 'both'.\"\"\"\n        l, r = self._drv.read()\n        if l == 0 and r == 0:\n            return \"both\"\n        if l == 0:\n            return \"left\"\n        if r == 0:\n            return \"right\"\n        return \"none\"\n\n\n# --------------------------------------------------------------------------\n# Lijnsensor (5 sensoren onder de voorkant)\n# --------------------------------------------------------------------------\nclass LineSensor:\n    \"\"\"Vijf reflectiesensoren onder de robot, genummerd 0 (links) .. 4 (rechts).\n    Een donkere ondergrond geeft een hoge waarde.\"\"\"\n\n    NUM = 5\n\n    def __init__(self):\n        self._drv = _drv.LineDriver()\n        self.cal_min = [1023] * self.NUM\n        self.cal_max = [0] * self.NUM\n        self.last_position = 2000\n        self.on_line = False\n\n    def read_raw(self):\n        \"\"\"5 ruwe waarden 0..1023.\"\"\"\n        return self._drv.read()\n\n    def reset_calibration(self):\n        self.cal_min = [1023] * self.NUM\n        self.cal_max = [0] * self.NUM\n\n    def calibrate(self, samples=10):\n        \"\"\"Lees 'samples' keer de sensoren en onthoud per sensor de laagste en\n        hoogste waarde.  Roep dit herhaald aan terwijl de robot over de lijn en de\n        ondergrond beweegt (zie auto_calibrate).\"\"\"\n        for _ in range(samples):\n            v = self._drv.read()\n            for i in range(self.NUM):\n                if v[i] < self.cal_min[i]:\n                    self.cal_min[i] = v[i]\n                if v[i] > self.cal_max[i]:\n                    self.cal_max[i] = v[i]\n\n    def auto_calibrate(self, motors, speed=30, duration=3.0):\n        \"\"\"Laat de robot heen en weer draaien over de lijn en kalibreer ondertussen.\n        Zet de robot dus op of vlak bij de lijn voordat je dit aanroept.\"\"\"\n        t0 = time.ticks_ms()\n        total = int(duration * 1000)\n        while True:\n            dt = time.ticks_diff(time.ticks_ms(), t0)\n            if dt >= total:\n                break\n            # eerste kwart rechts, dan half links, laatste kwart rechts\n            if dt < total // 4 or dt >= total * 3 // 4:\n                motors.drive(speed, -speed)\n            else:\n                motors.drive(-speed, speed)\n            self.calibrate(3)\n        motors.stop()\n\n    def read(self):\n        \"\"\"Gekalibreerde waarden 0..1000 (0 = helder, 1000 = donker).\"\"\"\n        raw = self._drv.read()\n        out = []\n        for i in range(self.NUM):\n            lo = self.cal_min[i]\n            hi = self.cal_max[i]\n            if hi - lo < 20:           # nog niet gekalibreerd: gebruik het hele bereik\n                lo, hi = 0, 1023\n            v = (raw[i] - lo) * 1000 // (hi - lo)\n            out.append(_clamp(v, 0, 1000))\n        return out\n\n    def read_line(self, white_line=False):\n        \"\"\"Geeft (positie, waarden) terug.  positie is 0 (lijn onder sensor 0, uiterst\n        links) .. 4000 (lijn onder sensor 4, uiterst rechts); 2000 = precies midden.\n        Zie je de lijn niet meer, dan blijft de positie aan de laatst geziene kant\n        (0 of 4000).  white_line=True voor een witte lijn op donkere ondergrond.\"\"\"\n        values = self.read()\n        avg = 0\n        total = 0\n        seen = False\n        for i in range(self.NUM):\n            v = values[i]\n            if white_line:\n                v = 1000 - v\n            if v > 200:\n                seen = True\n            if v > 50:\n                avg += v * (i * 1000)\n                total += v\n        self.on_line = seen\n        if not seen:\n            if self.last_position < (self.NUM - 1) * 1000 // 2:\n                self.last_position = 0\n            else:\n                self.last_position = (self.NUM - 1) * 1000\n        else:\n            self.last_position = avg // total\n        return self.last_position, values\n\n\n# --------------------------------------------------------------------------\n# IR-afstandsbediening\n# --------------------------------------------------------------------------\nclass Remote:\n    \"\"\"Het kleine IR-afstandsbedieningetje (21 toetsen) dat bij de PicoGo hoort.\"\"\"\n\n    KEYS = {\n        0x45: \"CH-\", 0x46: \"CH\", 0x47: \"CH+\",\n        0x44: \"PREV\", 0x40: \"NEXT\", 0x43: \"PLAY\",\n        0x07: \"VOL-\", 0x15: \"VOL+\", 0x09: \"EQ\",\n        0x16: \"0\", 0x19: \"100+\", 0x0D: \"200+\",\n        0x0C: \"1\", 0x18: \"2\", 0x5E: \"3\",\n        0x08: \"4\", 0x1C: \"5\", 0x5A: \"6\",\n        0x42: \"7\", 0x52: \"8\", 0x4A: \"9\",\n    }\n\n    def __init__(self, pin=5):\n        self._drv = _drv.RemoteDriver(pin)\n        self._code = None\n        self._t = 0\n\n    def key(self, hold_ms=250):\n        \"\"\"Naam van de toets die nu is ingedrukt (\"2\", \"VOL+\", \"EQ\", ...) of None.\n        Een toets blijft 'hold_ms' milliseconden actief na het laatste signaal.\"\"\"\n        c = self._drv.read()\n        now = time.ticks_ms()\n        if c is not None:\n            if c >= 0:\n                self._code = c\n                self._t = now\n            elif self._code is not None:      # herhaalsignaal: toets blijft ingedrukt\n                self._t = now\n        if self._code is not None and time.ticks_diff(now, self._t) <= hold_ms:\n            return self.KEYS.get(self._code, \"0x%02X\" % self._code)\n        return None\n\n    def code(self):\n        \"\"\"Ruwe commandocode van de ingedrukte toets (bv. 0x18) of None.\"\"\"\n        if self._code is not None and time.ticks_diff(time.ticks_ms(), self._t) <= 250:\n            return self._code\n        return None\n\n    def wait_key(self, timeout=None):\n        \"\"\"Wacht tot er een toets wordt ingedrukt; geeft de naam terug,\n        of None na 'timeout' seconden.\"\"\"\n        t0 = time.ticks_ms()\n        while True:\n            k = self.key()\n            if k is not None:\n                return k\n            if timeout is not None and time.ticks_diff(time.ticks_ms(), t0) > timeout * 1000:\n                return None\n            time.sleep_ms(5)\n\n\n# --------------------------------------------------------------------------\n# Bluetooth (seriële verbinding UART0: GP0 = TX, GP1 = RX)\n# --------------------------------------------------------------------------\nclass Bluetooth:\n    \"\"\"Seriële verbinding met de Bluetooth-module (bv. voor de Waveshare-app).\"\"\"\n\n    def __init__(self, baudrate=115200, uart_id=0):\n        self.uart = UART(uart_id, baudrate)\n        self._buf = b\"\"\n\n    def any(self):\n        \"\"\"Aantal bytes dat klaarstaat om te lezen.\"\"\"\n        return self.uart.any()\n\n    def read(self):\n        \"\"\"Alle ontvangen bytes (bytes) of None.\"\"\"\n        return self.uart.read()\n\n    def readline(self):\n        \"\"\"Eén regel (bytes, eindigt op newline) of None.\"\"\"\n        return self.uart.readline()\n\n    def write(self, data):\n        \"\"\"Verstuur tekst of bytes.\"\"\"\n        if isinstance(data, str):\n            data = data.encode()\n        return self.uart.write(data)\n\n    def read_json(self):\n        \"\"\"Geeft het eerstvolgende JSON-object dat is ontvangen terug als dict,\n        bv. {\"Forward\": \"Down\"}, of None als er (nog) geen compleet bericht is.\"\"\"\n        data = self.uart.read()\n        if data:\n            self._buf += data\n        while True:\n            s = self._buf\n            start = s.find(b\"{\")\n            if start < 0:\n                self._buf = b\"\"\n                return None\n            depth = 0\n            end = -1\n            for i in range(start, len(s)):\n                ch = s[i]\n                if ch == 123:        # {\n                    depth += 1\n                elif ch == 125:      # }\n                    depth -= 1\n                    if depth == 0:\n                        end = i\n                        break\n            if end < 0:\n                self._buf = s[start:]\n                return None\n            self._buf = s[end + 1:]\n            try:\n                return json.loads(s[start:end + 1])\n            except ValueError:\n                continue\n\n    def send_json(self, obj):\n        \"\"\"Verstuur een dict als JSON-tekst.\"\"\"\n        return self.write(json.dumps(obj))\n\n\n# --------------------------------------------------------------------------\n# LCD-scherm\n# --------------------------------------------------------------------------\n_BG = (49, 93, 148)         # achtergrondkleur van het standaardscherm\n_FRAME = (82, 215, 222)\n\n\nclass Lcd(_drv.LcdDriver):\n    \"\"\"Het 240 x 135 pixel kleurenscherm.  Teken met fill/text/line/rect/... en roep\n    daarna show() aan.  Kleuren zijn (r, g, b)-tuples.  Tekst is 8 x 8 pixels per\n    teken (30 tekens per regel, 16 regels van 8 pixels).\"\"\"\n\n    ROWS = 13           # tekstregels van 10 pixels hoog (write_line)\n\n    def clear(self, color=BLACK):\n        \"\"\"Vul het scherm met één kleur (nog niet zichtbaar tot show()).\"\"\"\n        self.fill(color)\n\n    def write_line(self, row, text, color=WHITE, bg=BLACK):\n        \"\"\"Schrijf tekst op tekstregel 'row' (0..12) en wis eerst die regel.\"\"\"\n        y = 3 + row * 10\n        self.fill_rect(0, y - 1, 240, 10, bg)\n        self.text(text, 4, y, color)\n\n    def draw_frame(self, title=\"PicoGo\", subtitle=\"Raspberry Pi Pico\", footer=\"Waveshare.com\"):\n        \"\"\"Teken het standaard PicoGo-scherm met rand en titels.\"\"\"\n        self.fill(_BG)\n        f = _FRAME\n        self.line(2, 2, 70, 2, f)\n        self.line(70, 2, 85, 17, f)\n        self.line(85, 17, 222, 17, f)\n        self.line(222, 17, 237, 32, f)\n        self.line(2, 2, 2, 118, f)\n        self.line(2, 118, 17, 132, f)\n        self.line(17, 132, 237, 132, f)\n        self.line(237, 32, 237, 132, f)\n        self.text(subtitle, 90, 7, (0, 28, 255))\n        self.text(title, 10, 7, (25, 227, 0))\n        self.text(footer, 70, 120, (230, 0, 57))\n\n    def splash(self):\n        \"\"\"Het standaard startscherm van de PicoGo.\"\"\"\n        self.draw_frame()\n        self.show()\n\n\n# --------------------------------------------------------------------------\n# De hele robot\n# --------------------------------------------------------------------------\nclass PicoGo:\n    \"\"\"De hele robot in één object.\n\n        robot = PicoGo()\n        robot.motors      rijden           robot.leds        4 RGB-leds\n        robot.buzzer      zoemer           robot.lcd         scherm\n        robot.ultrasonic  afstand          robot.obstacle    IR links/rechts\n        robot.line        lijnsensor       robot.remote      IR-afstandsbediening\n        robot.battery     batterij         robot.bluetooth   Bluetooth (UART)\n        robot.led         ingebouwde led van de Pico (GP25)\n\n    Veelgebruikte functies zijn ook rechtstreeks beschikbaar: robot.forward(),\n    robot.stop(), robot.distance(), robot.beep(), ...\n    \"\"\"\n\n    def __init__(self):\n        self._d = {}\n        self._last_prop = 0\n        self._status_drawn = False\n\n    def _get(self, name, factory):\n        d = self._d.get(name)\n        if d is None:\n            d = factory()\n            self._d[name] = d\n        return d\n\n    @property\n    def motors(self):\n        return self._get(\"motors\", Motors)\n\n    @property\n    def buzzer(self):\n        return self._get(\"buzzer\", Buzzer)\n\n    @property\n    def leds(self):\n        return self._get(\"leds\", Leds)\n\n    @property\n    def lcd(self):\n        return self._get(\"lcd\", Lcd)\n\n    @property\n    def battery(self):\n        return self._get(\"battery\", Battery)\n\n    @property\n    def ultrasonic(self):\n        return self._get(\"ultrasonic\", Ultrasonic)\n\n    @property\n    def obstacle(self):\n        return self._get(\"obstacle\", ObstacleSensor)\n\n    @property\n    def line(self):\n        return self._get(\"line\", LineSensor)\n\n    @property\n    def remote(self):\n        return self._get(\"remote\", Remote)\n\n    @property\n    def bluetooth(self):\n        return self._get(\"bluetooth\", Bluetooth)\n\n    @property\n    def led(self):\n        return self._get(\"led\", lambda: Pin(25, Pin.OUT))\n\n    # ---- snelkoppelingen ----\n    def forward(self, speed=50, seconds=None):\n        self.motors.forward(speed, seconds)\n\n    def backward(self, speed=50, seconds=None):\n        self.motors.backward(speed, seconds)\n\n    def left(self, speed=30, seconds=None):\n        self.motors.left(speed, seconds)\n\n    def right(self, speed=30, seconds=None):\n        self.motors.right(speed, seconds)\n\n    def drive(self, left, right):\n        self.motors.drive(left, right)\n\n    def stop(self):\n        self.motors.stop()\n\n    def beep(self, seconds=0.1):\n        self.buzzer.beep(seconds)\n\n    def distance(self, samples=1):\n        return self.ultrasonic.distance(samples)\n\n    def voltage(self):\n        return self.battery.voltage()\n\n    def percent(self):\n        return self.battery.percent()\n\n    def temperature(self):\n        return self.battery.temperature()\n\n    def stop_all(self):\n        \"\"\"Motoren, zoemer en leds uit.\"\"\"\n        self.motors.stop()\n        if \"buzzer\" in self._d:\n            self.buzzer.off()\n        if \"leds\" in self._d:\n            self.leds.clear()\n\n    # ---- lijn volgen ----\n    def calibrate_line(self, speed=30, duration=3.0):\n        \"\"\"Kalibreer de lijnsensor door heen en weer te draaien (robot op de lijn zetten).\"\"\"\n        self.line.auto_calibrate(self.motors, speed, duration)\n\n    def follow_line(self, speed=60, kp=1 / 30, kd=2.0, white_line=False):\n        \"\"\"Eén stap van een lijnvolger (PD-regelaar).  Roep dit herhaald aan in een lus,\n        na calibrate_line().  Geeft de lijnpositie (0..4000) terug.\n        Is de ondergrond overal donker (opgetild of van het parcours af), dan stopt hij.\"\"\"\n        position, values = self.line.read_line(white_line)\n        if sum(values) > 4000:\n            self.motors.stop()\n            return position\n        prop = position - 2000\n        deriv = prop - self._last_prop\n        self._last_prop = prop\n        diff = _clamp(prop * kp + deriv * kd, -speed, speed)\n        if diff < 0:\n            self.motors.drive(speed + diff, speed)\n        else:\n            self.motors.drive(speed, speed - diff)\n        return position\n\n    # ---- scherm ----\n    def show_status(self):\n        \"\"\"Toon temperatuur, batterijspanning en percentage op het scherm.\"\"\"\n        lcd = self.lcd\n        if not self._status_drawn:\n            lcd.draw_frame()\n            self._status_drawn = True\n        lcd.fill_rect(30, 45, 190, 45, _BG)\n        lcd.text(\"temperature : {:5.2f} C\".format(self.temperature()), 30, 50, WHITE)\n        lcd.text(\"Voltage     : {:5.2f} V\".format(self.voltage()), 30, 65, WHITE)\n        lcd.text(\"percent     : {:5.1f} %\".format(self.percent()), 30, 80, WHITE)\n        lcd.show()\n", "picogo_drv.py": "\"\"\"\npicogo_drv.py - hardware-laag van de PicoGo-bibliotheek (echte Raspberry Pi Pico)\n\nDit bestand praat rechtstreeks met de chips op de PicoGo (motordriver, LCD,\nWS2812-leds, lijnsensor, ultrasone sensor, IR-ontvanger).  Je hoeft het niet\nzelf te gebruiken: gebruik  ``from picogo import PicoGo``.\n\nLET OP: in de simulator wordt dit bestand automatisch vervangen door een\nsimulatie-versie met dezelfde klassen en methodes.  Wijzigingen hier hebben\ndus alleen effect op de echte Pico.\n\"\"\"\nimport time\nimport array\nimport framebuf\nimport rp2\nfrom machine import Pin, PWM, SPI, time_pulse_us\n\nDRV_VERSION = \"1.0.0\"\n\n\n# --------------------------------------------------------------------------\n# Kleuren\n# --------------------------------------------------------------------------\ndef color565(r, g, b):\n    \"\"\"(r, g, b) 0..255  ->  RGB565-getal zoals het scherm het verwacht.\n\n    De bytes zijn verwisseld ('swapped'), omdat framebuf little-endian\n    opslaat en de ST7789 big-endian verwacht.\n    \"\"\"\n    c = ((int(r) & 0xF8) << 8) | ((int(g) & 0xFC) << 3) | (int(b) >> 3)\n    return ((c & 0xFF) << 8) | (c >> 8)\n\n\ndef _c(color):\n    \"\"\"Tuple (r, g, b) of kant-en-klaar getal -> getal voor framebuf.\"\"\"\n    if isinstance(color, (tuple, list)):\n        return color565(color[0], color[1], color[2])\n    return color\n\n\n# --------------------------------------------------------------------------\n# Motoren (TB6612-achtige driver)\n#   Motor A (links):  PWM GP16, AIN2 GP17, AIN1 GP18\n#   Motor B (rechts): PWM GP21, BIN1 GP19, BIN2 GP20\n# --------------------------------------------------------------------------\nclass MotorDriver:\n    def __init__(self):\n        self.pwma = PWM(Pin(16))\n        self.pwma.freq(1000)\n        self.ain2 = Pin(17, Pin.OUT)\n        self.ain1 = Pin(18, Pin.OUT)\n        self.bin1 = Pin(19, Pin.OUT)\n        self.bin2 = Pin(20, Pin.OUT)\n        self.pwmb = PWM(Pin(21))\n        self.pwmb.freq(1000)\n        self.stop()\n\n    def set(self, left, right):\n        \"\"\"left / right: -100..100 (negatief = achteruit).\"\"\"\n        if left >= 0:\n            self.ain1.value(0)\n            self.ain2.value(1)\n            self.pwma.duty_u16(int(left * 655.35))\n        else:\n            self.ain1.value(1)\n            self.ain2.value(0)\n            self.pwma.duty_u16(int(-left * 655.35))\n        if right >= 0:\n            self.bin1.value(0)\n            self.bin2.value(1)\n            self.pwmb.duty_u16(int(right * 655.35))\n        else:\n            self.bin1.value(1)\n            self.bin2.value(0)\n            self.pwmb.duty_u16(int(-right * 655.35))\n\n    def stop(self):\n        self.pwma.duty_u16(0)\n        self.pwmb.duty_u16(0)\n        self.ain1.value(0)\n        self.ain2.value(0)\n        self.bin1.value(0)\n        self.bin2.value(0)\n\n\n# --------------------------------------------------------------------------\n# WS2812 (NeoPixel) leds via PIO\n# --------------------------------------------------------------------------\n@rp2.asm_pio(sideset_init=rp2.PIO.OUT_LOW, out_shiftdir=rp2.PIO.SHIFT_LEFT,\n             autopull=True, pull_thresh=24)\ndef _ws2812():\n    T1 = 2\n    T2 = 5\n    T3 = 3\n    wrap_target()\n    label(\"bitloop\")\n    out(x, 1)               .side(0)    [T3 - 1]\n    jmp(not_x, \"do_zero\")   .side(1)    [T1 - 1]\n    jmp(\"bitloop\")          .side(1)    [T2 - 1]\n    label(\"do_zero\")\n    nop()                   .side(0)    [T2 - 1]\n    wrap()\n\n\nclass NeoPixelDriver:\n    def __init__(self, pin=22, num=4):\n        self.num = num\n        self.sm = rp2.StateMachine(0, _ws2812, freq=8_000_000, sideset_base=Pin(pin))\n        self.sm.active(1)\n        self.ar = array.array(\"I\", [0] * num)\n\n    def write(self, colors):\n        \"\"\"colors: lijst met (r, g, b) tuples, helderheid is al toegepast.\"\"\"\n        for i in range(self.num):\n            r, g, b = colors[i]\n            self.ar[i] = (g << 16) + (r << 8) + b\n        self.sm.put(self.ar, 8)\n\n\n# --------------------------------------------------------------------------\n# Lijnsensor (5x TCRT5000 + TLC1543 AD-converter, via PIO-SPI)\n# --------------------------------------------------------------------------\n@rp2.asm_pio(out_shiftdir=0, autopull=True, pull_thresh=12, autopush=True,\n             push_thresh=12, sideset_init=(rp2.PIO.OUT_LOW), out_init=rp2.PIO.OUT_LOW)\ndef _spi_cpha0():\n    out(pins, 1)             .side(0x0)   [1]\n    in_(pins, 1)             .side(0x1)   [1]\n\n\nclass LineDriver:\n    CLOCK = 6\n    ADDRESS = 7\n    DATAOUT = 27\n    CS = 28\n\n    def __init__(self):\n        self.cs = Pin(self.CS, Pin.OUT)\n        self.cs.value(1)\n        self.sm = rp2.StateMachine(\n            1, _spi_cpha0, freq=4 * 200000,\n            sideset_base=Pin(self.CLOCK, Pin.OUT),\n            out_base=Pin(self.ADDRESS, Pin.OUT),\n            in_base=Pin(self.DATAOUT, Pin.IN))\n        self.sm.active(1)\n\n    def read(self):\n        \"\"\"Geeft 5 waarden 0..1023 terug (hoog = donker / weinig reflectie).\"\"\"\n        value = [0] * 6\n        for j in range(6):\n            self.cs.value(0)\n            self.sm.put(j << 28)                 # kies kanaal j\n            value[j] = (self.sm.get() & 0xFFF) >> 2   # resultaat van vorig kanaal\n            self.cs.value(1)\n        time.sleep_ms(2)\n        return value[1:]\n\n\n# --------------------------------------------------------------------------\n# Ultrasone sensor (HC-SR04): trig GP14, echo GP15\n# --------------------------------------------------------------------------\nclass UltrasonicDriver:\n    def __init__(self, trig=14, echo=15):\n        self.trig = Pin(trig, Pin.OUT)\n        self.echo = Pin(echo, Pin.IN)\n        self.trig.value(0)\n        self._last = time.ticks_ms()\n\n    def measure(self):\n        \"\"\"Afstand in cm, of None als er geen echo binnen ~5 m terugkomt.\"\"\"\n        wait = 25 - time.ticks_diff(time.ticks_ms(), self._last)\n        if wait > 0:\n            time.sleep_ms(wait)                   # sensor even rust geven\n        self.trig.value(0)\n        time.sleep_us(2)\n        self.trig.value(1)\n        time.sleep_us(10)\n        self.trig.value(0)\n        t = time_pulse_us(self.echo, 1, 30000)\n        self._last = time.ticks_ms()\n        if t < 0:\n            return None\n        return t * 0.01715                        # 343 m/s, heen en terug\n\n\n# --------------------------------------------------------------------------\n# IR-obstakelsensoren: links GP3, rechts GP2 (0 = obstakel)\n# --------------------------------------------------------------------------\nclass ObstacleDriver:\n    def __init__(self, left=3, right=2):\n        self.l = Pin(left, Pin.IN)\n        self.r = Pin(right, Pin.IN)\n\n    def read(self):\n        return (self.l.value(), self.r.value())\n\n\n# --------------------------------------------------------------------------\n# IR-afstandsbediening (NEC-protocol), ontvanger op GP5\n# --------------------------------------------------------------------------\nclass RemoteDriver:\n    def __init__(self, pin=5):\n        self.pin = Pin(pin, Pin.IN)\n\n    def read(self):\n        \"\"\"None = niets ontvangen, -1 = herhaalcode (toets blijft ingedrukt),\n        0..255 = commando-byte van een geldig NEC-frame.\"\"\"\n        p = self.pin\n        if p.value() == 1:\n            return None\n        t = time_pulse_us(p, 0, 12000)            # startpuls ~9 ms\n        if t < 7000:\n            return None\n        t = time_pulse_us(p, 1, 6000)             # 4.5 ms = frame, 2.25 ms = herhaling\n        if t < 0:\n            return None\n        if t < 3200:\n            return -1\n        data = 0\n        for i in range(32):\n            if time_pulse_us(p, 0, 1500) < 0:     # burst van 0.56 ms\n                return None\n            h = time_pulse_us(p, 1, 2500)         # 0.56 ms = 0, 1.69 ms = 1\n            if h < 0:\n                return None\n            if h > 1100:\n                data |= 1 << i\n        addr = data & 0xFF\n        naddr = (data >> 8) & 0xFF\n        cmd = (data >> 16) & 0xFF\n        ncmd = (data >> 24) & 0xFF\n        if addr + naddr == 0xFF and cmd + ncmd == 0xFF:\n            return cmd\n        return None\n\n\n# --------------------------------------------------------------------------\n# LCD 1.14\" ST7789, 240 x 135 pixels (SPI1: SCK GP10, MOSI GP11, CS GP9,\n# DC GP8, RST GP12, backlight GP13)\n# --------------------------------------------------------------------------\nclass LcdDriver(framebuf.FrameBuffer):\n    def __init__(self):\n        self.width = 240\n        self.height = 135\n        self.rst = Pin(12, Pin.OUT)\n        self.bl = Pin(13, Pin.OUT)\n        self.bl(1)\n        self.cs = Pin(9, Pin.OUT)\n        self.cs(1)\n        self.spi = SPI(1, 10000_000, polarity=0, phase=0,\n                       sck=Pin(10), mosi=Pin(11), miso=None)\n        self.dc = Pin(8, Pin.OUT)\n        self.dc(1)\n        self.buffer = bytearray(self.height * self.width * 2)\n        super().__init__(self.buffer, self.width, self.height, framebuf.RGB565)\n        self._cell = framebuf.FrameBuffer(bytearray(8), 8, 8, framebuf.MONO_HLSB)\n        self._init_display()\n\n    # ---- laag niveau ----\n    def _cmd(self, cmd):\n        self.cs(1)\n        self.dc(0)\n        self.cs(0)\n        self.spi.write(bytearray([cmd]))\n        self.cs(1)\n\n    def _data(self, *values):\n        for v in values:\n            self.cs(1)\n            self.dc(1)\n            self.cs(0)\n            self.spi.write(bytearray([v]))\n            self.cs(1)\n\n    def _init_display(self):\n        self.rst(1)\n        self.rst(0)\n        self.rst(1)\n        self._cmd(0x36); self._data(0x70)\n        self._cmd(0x3A); self._data(0x05)\n        self._cmd(0xB2); self._data(0x0C, 0x0C, 0x00, 0x33, 0x33)\n        self._cmd(0xB7); self._data(0x35)\n        self._cmd(0xBB); self._data(0x19)\n        self._cmd(0xC0); self._data(0x2C)\n        self._cmd(0xC2); self._data(0x01)\n        self._cmd(0xC3); self._data(0x12)\n        self._cmd(0xC4); self._data(0x20)\n        self._cmd(0xC6); self._data(0x0F)\n        self._cmd(0xD0); self._data(0xA4, 0xA1)\n        self._cmd(0xE0)\n        self._data(0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B, 0x3F, 0x54, 0x4C, 0x18, 0x0D, 0x0B, 0x1F, 0x23)\n        self._cmd(0xE1)\n        self._data(0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C, 0x3F, 0x44, 0x51, 0x2F, 0x1F, 0x1F, 0x20, 0x23)\n        self._cmd(0x21)\n        self._cmd(0x11)\n        self._cmd(0x29)\n\n    def backlight(self, on=True):\n        self.bl(1 if on else 0)\n\n    def show(self):\n        \"\"\"Stuur het geheugenbeeld naar het scherm.\"\"\"\n        self._cmd(0x2A); self._data(0x00, 0x28, 0x01, 0x17)\n        self._cmd(0x2B); self._data(0x00, 0x35, 0x00, 0xBB)\n        self._cmd(0x2C)\n        self.cs(1)\n        self.dc(1)\n        self.cs(0)\n        self.spi.write(self.buffer)\n        self.cs(1)\n\n    # ---- tekenen (kleur mag een (r, g, b)-tuple of een RGB565-getal zijn) ----\n    def fill(self, c):\n        super().fill(_c(c))\n\n    def fill_rect(self, x, y, w, h, c):\n        super().fill_rect(x, y, w, h, _c(c))\n\n    def rect(self, x, y, w, h, c, f=False):\n        super().rect(x, y, w, h, _c(c), f)\n\n    def hline(self, x, y, w, c):\n        super().hline(x, y, w, _c(c))\n\n    def vline(self, x, y, h, c):\n        super().vline(x, y, h, _c(c))\n\n    def line(self, x1, y1, x2, y2, c):\n        super().line(x1, y1, x2, y2, _c(c))\n\n    def ellipse(self, x, y, xr, yr, c, f=False):\n        super().ellipse(x, y, xr, yr, _c(c), f)\n\n    def pixel(self, x, y, c=None):\n        if c is None:\n            return super().pixel(x, y)\n        super().pixel(x, y, _c(c))\n\n    def text(self, s, x, y, c=0xFFFF, scale=1):\n        c = _c(c)\n        if scale <= 1:\n            super().text(s, x, y, c)\n            return\n        cell = self._cell\n        for i, ch in enumerate(s):\n            cell.fill(0)\n            cell.text(ch, 0, 0, 1)\n            ox = x + i * 8 * scale\n            for row in range(8):\n                for col in range(8):\n                    if cell.pixel(col, row):\n                        super().fill_rect(ox + col * scale, y + row * scale, scale, scale, c)\n", "ws2812.py": "\"\"\"ws2812.py - compatibiliteit met de oorspronkelijke Waveshare-bibliotheek.\n\n    from ws2812 import NeoPixel\n    strip = NeoPixel()\n    strip.pixels_set(0, strip.RED); strip.pixels_show()\n\nNieuwe programma's gebruiken beter:  robot.leds  (zie picogo.py)\n\"\"\"\nfrom picogo import Leds\n\nNUM_LEDS = 4\nPIN_NUM = 22\n\n\nclass NeoPixel(Leds):\n    def __init__(self, pin=PIN_NUM, num=NUM_LEDS, brightness=0.8):\n        Leds.__init__(self, num, brightness, pin)\n"};
+const STARTER = "# PicoGo - startprogramma: rijdt rond en ontwijkt obstakels\n# ▶ Uitvoeren (Ctrl+Enter) draait dit in de simulator; verbind een echte Pico via 🔌 Verbinden,\n# kies \"USB-Pico\" en druk weer op ▶ - de bibliotheek wordt automatisch op de Pico gezet.\n# Meer voorbeelden: map \"voorbeelden\". Alle functies: knop \"📖 Handleiding\".\nfrom picogo import PicoGo, GREEN, RED\nfrom time import sleep_ms\n\nrobot = PicoGo()\nlcd = robot.lcd\n\ntry:\n    while True:\n        d = robot.distance()\n        lcd.clear()\n        lcd.text(\"Afstand: {:5.1f} cm\".format(d), 20, 55)\n        lcd.show()\n        if d < 25:\n            robot.leds.fill(RED)\n            robot.right(30)\n        else:\n            robot.leds.fill(GREEN)\n            robot.forward(40)\n        robot.leds.show()\n        sleep_ms(50)\nfinally:\n    robot.stop_all()      # bij Stop de motoren uitzetten\n";
+const EXAMPLES = {"/voorbeelden/00_leds_zoemer_scherm.py": "# Leds, zoemer en scherm\nfrom picogo import PicoGo, RED, GREEN, BLUE, YELLOW, WHITE\nfrom time import sleep\n\nrobot = PicoGo()\n\n# Leds: 0 = linksvoor, 1 = rechtsvoor, 2 = rechtsachter, 3 = linksachter\nfor kleur in (RED, GREEN, BLUE):\n    robot.leds.fill(kleur)\n    robot.leds.show()\n    sleep(0.5)\nrobot.leds.set(0, YELLOW)\nrobot.leds.set(1, WHITE)\nrobot.leds.show()\n\nrobot.beep(0.2)\n\n# Scherm\nlcd = robot.lcd\nlcd.clear((0, 0, 40))\nlcd.text(\"Hallo PicoGo!\", 10, 10, WHITE)\nlcd.text(\"groot\", 10, 30, YELLOW, 3)\nlcd.rect(10, 70, 100, 40, GREEN)\nlcd.fill_rect(130, 70, 60, 40, RED)\nlcd.ellipse(200, 100, 25, 15, BLUE, True)\nlcd.show()\nsleep(2)\nrobot.leds.clear()\n", "/voorbeelden/00_rijden_basis.py": "# Basis: rijden met de PicoGo\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\n\nrobot.forward(50, seconds=1)     # 1 s vooruit met 50 %\nrobot.right(30, seconds=0.5)     # ter plaatse naar rechts draaien\nrobot.backward(40, seconds=1)    # achteruit\nrobot.left(30, seconds=0.5)      # ter plaatse naar links draaien\n\n# Elk wiel apart: links 80 %, rechts 30 % = bocht naar rechts\nrobot.drive(80, 30)\nsleep(1.5)\nrobot.stop()\n", "/voorbeelden/01_batterij_en_temperatuur.py": "# Batterijspanning, percentage en chiptemperatuur op het scherm (was: Battery_Voltage.py)\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\nwhile True:\n    robot.show_status()\n    print(robot.voltage(), \"V\", robot.percent(), \"%\", robot.temperature(), \"C\")\n    sleep(1)\n", "/voorbeelden/02_bluetooth.py": "# Bluetooth-afstandsbediening met de Waveshare-app (was: bluetooth.py)\n# In de simulator: gebruik het Bluetooth-paneel onderaan.\nfrom picogo import PicoGo, BLACK\nfrom time import ticks_ms, ticks_diff\n\nrobot = PicoGo()\nbt = robot.bluetooth\nspeed = 50\nt = 0\n\ndef kleur(tekst):\n    tekst = tekst.strip(\"() \")\n    r, g, b = [int(x) for x in tekst.split(\",\")]\n    return (r, g, b)\n\nwhile True:\n    j = bt.read_json()\n    if j:\n        if \"Forward\" in j:\n            if j[\"Forward\"] == \"Down\":\n                robot.forward(speed); bt.send_json({\"State\": \"Forward\"})\n            else:\n                robot.stop(); bt.send_json({\"State\": \"Stop\"})\n        if \"Backward\" in j:\n            if j[\"Backward\"] == \"Down\":\n                robot.backward(speed); bt.send_json({\"State\": \"Backward\"})\n            else:\n                robot.stop(); bt.send_json({\"State\": \"Stop\"})\n        if \"Left\" in j:\n            if j[\"Left\"] == \"Down\":\n                robot.left(20); bt.send_json({\"State\": \"Left\"})\n            else:\n                robot.stop(); bt.send_json({\"State\": \"Stop\"})\n        if \"Right\" in j:\n            if j[\"Right\"] == \"Down\":\n                robot.right(20); bt.send_json({\"State\": \"Right\"})\n            else:\n                robot.stop(); bt.send_json({\"State\": \"Stop\"})\n        if j.get(\"Low\") == \"Down\":\n            speed = 30; bt.send_json({\"State\": \"Low\"})\n        if j.get(\"Medium\") == \"Down\":\n            speed = 50; bt.send_json({\"State\": \"Medium\"})\n        if j.get(\"High\") == \"Down\":\n            speed = 100; bt.send_json({\"State\": \"High\"})\n        if \"BZ\" in j:\n            robot.buzzer.value(j[\"BZ\"] == \"on\"); bt.send_json({\"BZ\": j[\"BZ\"].upper()})\n        if \"LED\" in j:\n            robot.led.value(1 if j[\"LED\"] == \"on\" else 0); bt.send_json({\"LED\": j[\"LED\"].upper()})\n        if \"RGB\" in j:\n            robot.leds.fill(kleur(j[\"RGB\"])); robot.leds.show()\n            bt.send_json({\"State\": \"RGB:(\" + j[\"RGB\"] + \")\"})\n\n    if ticks_diff(ticks_ms(), t) > 3000:       # elke 3 s de status op het scherm\n        t = ticks_ms()\n        robot.show_status()\n", "/voorbeelden/03_ir_obstakels_ontwijken.py": "# Obstakels ontwijken met de twee IR-sensoren (was: Infrared_obstacle_Avoidance.py)\nfrom picogo import PicoGo\nfrom time import sleep_ms\n\nrobot = PicoGo()\nob = robot.obstacle\n\nwhile True:\n    s = ob.state()\n    if s == \"both\":\n        robot.left(10)\n    elif s == \"left\":\n        robot.right(10)      # links iets gezien: naar rechts draaien\n    elif s == \"right\":\n        robot.left(10)\n    else:\n        robot.forward(20)\n    sleep_ms(10)\n", "/voorbeelden/04_afstandsbediening.py": "# Rijden met de IR-afstandsbediening (was: IRremote.py)\n# 2 = vooruit, 8 = achteruit, 4 = links, 6 = rechts, 5 = stop, VOL+ / VOL- = sneller / trager\nfrom picogo import PicoGo\nfrom time import sleep_ms\n\nrobot = PicoGo()\nspeed = 50\nvorige = None\n\nwhile True:\n    k = robot.remote.key()\n    if k != vorige:                    # alleen reageren als de toets verandert\n        vorige = k\n        if k == \"2\":\n            robot.forward(speed)\n        elif k == \"8\":\n            robot.backward(speed)\n        elif k == \"4\":\n            robot.left(20)\n        elif k == \"6\":\n            robot.right(20)\n        elif k == \"VOL+\":\n            speed = min(100, speed + 10); print(\"snelheid\", speed)\n        elif k == \"VOL-\":\n            speed = max(0, speed - 10); print(\"snelheid\", speed)\n        elif k == \"EQ\":\n            speed = 50; print(\"snelheid\", speed)\n        else:                          # 5 of toets losgelaten\n            robot.stop()\n    sleep_ms(10)\n", "/voorbeelden/05_lijnvolger.py": "# Lijnvolger met kalibratie (was: Line-Tracking.py)\n# Zet de robot op de zwarte lijn (omgeving \"Lijn: ovaal\" in de simulator).\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\nsleep(1)\nrobot.calibrate_line()                # draait heen en weer en meet wit en zwart\nprint(\"min:\", robot.line.cal_min)\nprint(\"max:\", robot.line.cal_max)\n\ntry:\n    while True:\n        robot.follow_line(speed=60)   # één stap van de lijnvolger\nexcept KeyboardInterrupt:\n    pass\nfinally:\n    robot.stop()\n", "/voorbeelden/06_lijnvolger_met_obstakel.py": "# Lijnvolger die stopt en piept bij een obstakel, met regenboog-leds (was: Line-Tracking2.py)\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\nsleep(1)\nrobot.calibrate_line()\n\nj = 0\ntry:\n    while True:\n        if robot.obstacle.any() or robot.distance() < 12:\n            robot.stop()\n            robot.buzzer.on()\n        else:\n            robot.buzzer.off()\n            robot.follow_line(speed=60)\n        robot.leds.rainbow_step(j)\n        j += 2\nfinally:\n    robot.stop_all()\n", "/voorbeelden/07_ultrasoon_meten.py": "# Afstand meten (was: Ultrasonic_Ranging.py)\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\nwhile True:\n    print(\"Afstand: {:6.2f} cm\".format(robot.distance()))\n    sleep(0.5)\n", "/voorbeelden/08_ultrasoon_ontwijken.py": "# Obstakels ontwijken met de ultrasone sensor (was: Ultrasonic_Obstacle_Avoidance.py)\nfrom picogo import PicoGo\nfrom time import sleep_ms\n\nrobot = PicoGo()\ntry:\n    while True:\n        if robot.distance() <= 20:\n            robot.right(20)\n        else:\n            robot.forward(30)\n        sleep_ms(20)\nfinally:\n    robot.stop()\n", "/voorbeelden/09_ultrasoon_en_ir_ontwijken.py": "# Ontwijken met ultrasoon + IR samen (was: Ultrasonic-Infrared-Obstacle-Avoidance.py)\nfrom picogo import PicoGo\nfrom time import sleep_ms\n\nrobot = PicoGo()\ntry:\n    while True:\n        if robot.distance() <= 20 or robot.obstacle.any():\n            robot.right(20)\n        else:\n            robot.forward(40)\n        sleep_ms(20)\nfinally:\n    robot.stop()\n", "/voorbeelden/10_object_volgen.py": "# Een object (je hand) volgen (was: Ultrasonic-Infrared-follow.py)\n# In de simulator: sleep een blok of paal vlak voor de robot en beweeg hem weg.\nfrom picogo import PicoGo\nfrom time import sleep_ms, ticks_ms, ticks_diff\n\nrobot = PicoGo()\nt = 0\ntry:\n    while True:\n        d = robot.distance()\n        l, r = robot.obstacle.left(), robot.obstacle.right()\n        if ticks_diff(ticks_ms(), t) > 3000:\n            t = ticks_ms()\n            robot.show_status()\n        if d < 5:\n            robot.stop()\n        elif l and not r:\n            robot.left(20)\n        elif r and not l:\n            robot.right(20)\n        elif 5 < d < 12 or (l and r):\n            robot.forward(30)\n        else:\n            robot.stop()\n        sleep_ms(20)\nfinally:\n    robot.stop()\n", "/voorbeelden/11_motor_demo.py": "# Motortest (was: Motor.py, het __main__-gedeelte)\nfrom picogo import PicoGo\nfrom time import sleep\n\nrobot = PicoGo()\nfor naam, actie in ((\"vooruit\", robot.forward), (\"achteruit\", robot.backward),\n                    (\"links\", robot.left), (\"rechts\", robot.right)):\n    print(naam)\n    actie(50)\n    sleep(0.5)\nrobot.stop()\n", "/voorbeelden/12_leds_regenboog.py": "# Led-animaties (was: ws2812.py, het __main__-gedeelte)\nfrom picogo import PicoGo, RED, GREEN, BLUE, YELLOW, CYAN, PURPLE, WHITE\nfrom time import sleep\n\nrobot = PicoGo()\nleds = robot.leds\nfor kleur in (RED, GREEN, BLUE, YELLOW, CYAN, PURPLE, WHITE):\n    leds.fill(kleur); leds.show(); sleep(0.4)\nfor kleur in (RED, GREEN, BLUE):\n    leds.clear(); leds.chase(kleur, 0.15)\nwhile True:\n    leds.rainbow(0.02)\n", "/voorbeelden/13_oude_bibliotheek.py": "# De oorspronkelijke Waveshare-modules werken nog steeds\nfrom Motor import PicoGo\nfrom ws2812 import NeoPixel\nfrom ST7789 import ST7789\nfrom TRSensor import TRSensor\nimport utime\n\nM = PicoGo()\nstrip = NeoPixel()\nstrip.pixels_set(0, strip.RED)\nstrip.pixels_set(3, strip.BLUE)\nstrip.pixels_show()\n\nlcd = ST7789()\nlcd.fill(0xF232)\nlcd.text(\"oude stijl\", 30, 50, 0xFFFF)\nlcd.show()\n\nM.forward(30)\nutime.sleep(1)\nM.stop()\n\nTRS = TRSensor()\nprint(TRS.AnalogRead())\n"};
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const enc = new TextEncoder(), dec8 = new TextDecoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- paden ---------- */
+const norm = p => { const a = []; for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') a.pop(); else a.push(s); } return '/' + a.join('/'); };
+const dirname = p => norm(p.split('/').slice(0, -1).join('/') || '/');
+const basename = p => p.split('/').filter(Boolean).pop() || '/';
+const joinp = (a, b) => norm(a + '/' + b);
+const parseId = id => { const i = id.indexOf(':'); return { rk: id.slice(0, i), path: id.slice(i + 1) }; };
+const mkId = (rk, p) => rk + ':' + norm(p);
+
+/* ---------- standaardcode (STARTER, EXAMPLES) komt uit het bouwscript ---------- */
+
+/* ---------- CodeMirror Editor ---------- */
+const cm = CodeMirror.fromTextArea($('#code'), {
+  mode: 'python', theme: 'material-darker', lineNumbers: true, indentUnit: 4,
+  matchBrackets: true, autoCloseBrackets: true,
+  extraKeys: {
+    Tab: c => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('    ', 'end'),
+    'Shift-Tab': c => c.indentSelection('subtract'),
+    'Ctrl-Enter': () => { runActive(); }, 'Cmd-Enter': () => { runActive(); },
+    'Ctrl-S': () => { saveAll(); }, 'Cmd-S': () => { saveAll(); },
+    'Ctrl-Z': c => c.undo(), 'Cmd-Z': c => c.undo(),
+    'Ctrl-Y': c => c.redo(), 'Shift-Ctrl-Z': c => c.redo(), 'Shift-Cmd-Z': c => c.redo()
+  }
+});
+/* ---------- donker / licht thema: logica staat in het vroege script (THEME_JS) ---------- */
+window.pgSyncEditorTheme && window.pgSyncEditorTheme();
+
+cm.on('change', () => renderTabs());
+
+/* ---------- Terminal / Shell ---------- */
+const outEl = $('#out');
+let lineEl = null, chars = [], col = 0, escCarry = '';
+function newLine() {
+  lineEl = document.createElement('div'); lineEl.className = 'l'; outEl.appendChild(lineEl); chars = []; col = 0;
+  while (outEl.childNodes.length > 3000) outEl.removeChild(outEl.firstChild);
+}
+newLine();
+function termWrite(t) {
+  t = escCarry + t; escCarry = '';
+  const k = t.lastIndexOf('\x1b');
+  if (k >= 0 && !/^\x1b\[[0-9;?]*[A-Za-z]/.test(t.slice(k)) && t.length - k < 12 && !/^\x1b[^\[]/.test(t.slice(k))) { escCarry = t.slice(k); t = t.slice(0, k); }
+  t = t.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\x1b[^\[]/g, '');
+  for (const ch of t) {
+    if (ch === '\n') { lineEl.textContent = chars.join(''); newLine(); }
+    else if (ch === '\r') col = 0;
+    else if (ch === '\b') { if (col > 0) col--; }
+    else if (ch === '\x07' || ch === '\x00') {}
+    else chars[col++] = ch;
+  }
+  lineEl.textContent = chars.join('');
+  outEl.scrollTop = outEl.scrollHeight;
+}
+function out(text, cls) {
+  if (chars.length) newLine();
+  lineEl.className = 'l ' + (cls || ''); lineEl.textContent = text; newLine();
+  outEl.scrollTop = outEl.scrollHeight;
+}
+const setStatus = t => { $('#status').textContent = t; };
+
+/* ---------- Doelmodus: 'sim' of 'usb' ---------- */
+let targetMode = 'sim';
+function setTargetMode(m) {
+  targetMode = m;
+  $('#modeSim').classList.toggle('active', m === 'sim');
+  $('#modeUsb').classList.toggle('active', m === 'usb');
+  const isSim = (m === 'sim');
+  $('#simPane').classList.toggle('hidden', !isSim);
+  $('#vsplit').classList.toggle('hidden', !isSim);
+  cm.refresh();
+  updateUi();
+}
+$('#modeSim').onclick = () => setTargetMode('sim');
+$('#modeUsb').onclick = () => setTargetMode('usb');
+
+/* ---------- Web Serial (Fysieke USB-Pico) ---------- */
+let port = null, writer = null, reader = null, connected = false, capture = false, rx = '', waiter = null;
+let inSession = false, progRunning = false, lock = Promise.resolve(), machineInfo = '';
+const rxDec = new TextDecoder();
+
+function onData(text) {
+  if (capture) { rx += text; if (waiter) waiter(); }
+  else termWrite(text);
+}
+async function readLoop() {
+  const rd = port.readable.getReader(); reader = rd;
+  try { for (;;) { const { value, done } = await rd.read(); if (done) break; if (value) onData(rxDec.decode(value, { stream: true })); } }
+  catch (e) {}
+  finally { try { rd.releaseLock(); } catch {} }
+  if (connected) handleLost();
+}
+function handleLost() {
+  out('Verbinding met de USB-Pico is verbroken.', 'err');
+  cleanupConn();
+}
+function cleanupConn() {
+  connected = false; capture = false; inSession = false; progRunning = false; waiter = null; rx = '';
+  try { writer && writer.releaseLock(); } catch {}
+  writer = null; reader = null; port = null; roots.pico.cache = null; lock = Promise.resolve(); libsSyncedHash = null;
+  updateUi(); renderTree();
+}
+async function sendBytes(b) { if (!writer) throw new Error('Niet verbonden met de USB-Pico'); await writer.write(b); }
+const send = s => sendBytes(enc.encode(s));
+
+function readUntil(marker, { timeout = 5000, onChunk } = {}) {
+  return new Promise((resolve, reject) => {
+    let sent = 0, timer = null;
+    const done = fn => { clearTimeout(timer); waiter = null; fn(); };
+    if (timeout) timer = setTimeout(() => done(() => reject(new Error('Geen antwoord van de Pico (time-out)'))), timeout);
+    const check = () => {
+      const i = rx.indexOf(marker);
+      if (i >= 0) {
+        const o = rx.slice(0, i); rx = rx.slice(i + marker.length);
+        if (onChunk && o.length > sent) onChunk(o.slice(sent));
+        return done(() => resolve(o));
+      }
+      if (onChunk) { const safe = rx.length - (marker.length - 1); if (safe > sent) { onChunk(rx.slice(sent, safe)); sent = safe; } }
+    };
+    waiter = check; check();
+  });
+}
+async function enterRaw() {
+  capture = true; rx = '';
+  await send('\x03\x03'); await sleep(150); rx = '';
+  await send('\x01');
+  try { await readUntil('raw REPL; CTRL-B to exit\r\n>', { timeout: 4000 }); }
+  catch { capture = false; throw new Error('Geen MicroPython-REPL gevonden. Staat MicroPython op de Pico?'); }
+}
+async function exitRaw() {
+  try { await send('\x02'); await readUntil('>>> ', { timeout: 2500 }); } catch {}
+  capture = false; rx = '';
+}
+async function rawExec(code, { onOut, timeout = 20000 } = {}) {
+  const b = enc.encode(code);
+  for (let i = 0; i < b.length; i += 256) { await sendBytes(b.slice(i, i + 256)); await sleep(8); }
+  await send('\x04');
+  await readUntil('OK', { timeout: 5000 });
+  const o = await readUntil('\x04', { timeout: onOut ? 0 : timeout, onChunk: onOut });
+  const e = await readUntil('\x04', { timeout: 5000 });
+  await readUntil('>', { timeout: 5000 });
+  return { out: o, err: e };
+}
+async function execOrThrow(code, opts) {
+  const r = await rawExec(code, opts);
+  if (r.err.trim()) throw new Error(r.err.replace(/\r/g, '').trim().split('\n').slice(-1)[0]);
+  return r.out;
+}
+function session(fn) {
+  if (!connected) return Promise.reject(new Error('Niet verbonden met de USB-Pico. Klik op 🔌 Verbinden.'));
+  const run = lock.then(async () => {
+    inSession = true;
+    try { await enterRaw(); return await fn(); }
+    finally { try { await exitRaw(); } catch {} inSession = false; }
+  });
+  lock = run.catch(() => {});
+  return run;
+}
+async function connect(all) {
+  if (!navigator.serial) { out('Deze browser ondersteunt Web Serial niet. Gebruik Chrome of Edge op een computer.', 'err'); return; }
+  try {
+    port = await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x2E8A }] });
+    await port.open({ baudRate: 115200 });
+  } catch (e) {
+    port = null;
+    if (e.name === 'NotFoundError') out('Geen Pico gekozen. (Shift+klik op Verbinden toont alle seriële poorten.)', 'sys');
+    else out('Verbinden mislukt: ' + e.message + '\nSluit andere programma\'s die de Pico gebruiken (Thonny, andere tabbladen).', 'err');
+    return;
+  }
+  writer = port.writable.getWriter(); connected = true; capture = false;
+  readLoop(); updateUi();
+  setStatus('verbinden…');
+  try {
+    await send('\x03\x03'); await sleep(250);
+    machineInfo = (await session(() => execOrThrow("import os\nu=os.uname()\nprint(u.machine+' | MicroPython '+u.release)"))).trim();
+    out('USB-Pico verbonden: ' + machineInfo, 'ok');
+    setTargetMode('usb');
+    try { await ensureLibsOnPico(); } catch (e) { out('Bibliotheek uploaden mislukt: ' + e.message, 'err'); }
+    termWrite('>>> ');
+  } catch (e) { out(e.message, 'err'); }
+  await renderTree(); updateUi();
+}
+async function disconnect() {
+  const p = port; connected = false;
+  try { reader && await reader.cancel(); } catch {}
+  try { writer && writer.releaseLock(); } catch {}
+  try { p && await p.close(); } catch {}
+  out('USB-Pico losgekoppeld.', 'sys');
+  cleanupConn();
+}
+navigator.serial && navigator.serial.addEventListener('disconnect', e => { if (e.target === port && connected) handleLost(); });
+$('#btnConn').onclick = e => connected ? disconnect() : connect(e.shiftKey);
+
+/* ---------- Bestandssystemen (Browser, PC-map, Simulator /lib, USB-Pico) ---------- */
+const local = (() => {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem('picogo_v1')); } catch {}
+  if (!st || !st.files) st = { files: Object.assign({ '/main.py': STARTER }, EXAMPLES), dirs: ['/lib', '/voorbeelden'] };
+  const save = () => { try { localStorage.setItem('picogo_v1', JSON.stringify(st)); } catch (e) { out('Opslaan in browser mislukt: ' + e.message, 'err'); } };
+  const mk = p => { if (p !== '/' && !st.dirs.includes(p)) { mk(dirname(p)); st.dirs.push(p); } };
+  return {
+    label: () => '📁 Mijn project (browser)',
+    getAllFiles: () => st.files,
+    replaceAllFiles(newFiles) {
+      st.files = {};
+      st.dirs = ['/lib'];
+      for (const [k, v] of Object.entries(newFiles || {})) {
+        const clean = norm(k);
+        st.files[clean] = String(v);
+        mk(dirname(clean));
+      }
+      if (!st.files['/main.py']) st.files['/main.py'] = STARTER;
+      save();
+    },
+    async list(p) {
+      p = norm(p); const pre = p === '/' ? '/' : p + '/'; const m = new Map();
+      for (const f of Object.keys(st.files)) if (f.startsWith(pre)) {
+        const rest = f.slice(pre.length), i = rest.indexOf('/');
+        if (i < 0) m.set(rest, { name: rest, dir: false, size: st.files[f].length }); else m.set(rest.slice(0, i), { name: rest.slice(0, i), dir: true, size: 0 });
+      }
+      for (const d of st.dirs) if (d.startsWith(pre)) { const n = d.slice(pre.length).split('/')[0]; if (n) m.set(n, { name: n, dir: true, size: 0 }); }
+      return [...m.values()];
+    },
+    async readBytes(p) { const t = st.files[norm(p)]; if (t === undefined) throw new Error('Bestand niet gevonden'); return enc.encode(t); },
+    async writeBytes(p, b) { p = norm(p); st.files[p] = dec8.decode(b); mk(dirname(p)); save(); },
+    async mkdir(p) { mk(norm(p)); save(); },
+    async remove(p) {
+      p = norm(p); delete st.files[p];
+      for (const f of Object.keys(st.files)) if (f.startsWith(p + '/')) delete st.files[f];
+      st.dirs = st.dirs.filter(d => d !== p && !d.startsWith(p + '/')); save();
+    },
+    async rename(a, b) {
+      a = norm(a); b = norm(b);
+      for (const f of Object.keys(st.files)) if (f === a || f.startsWith(a + '/')) { st.files[b + f.slice(a.length)] = st.files[f]; delete st.files[f]; }
+      st.dirs = st.dirs.map(d => (d === a || d.startsWith(a + '/')) ? b + d.slice(a.length) : d);
+      mk(dirname(b)); save();
+    }
+  };
+})();
+
+const simlib = (() => {
+  const files = {};
+  for (const [k, v] of Object.entries(EMBEDDED_LIBS)) files['/' + k] = v;
+  return {
+    label: () => '📚 PicoGo-bibliotheek (/lib)',
+    getAll: () => files,
+    async list(p) {
+      if (norm(p) !== '/') return [];
+      return Object.keys(files).map(k => ({ name: k.slice(1), dir: false, size: files[k].length }));
+    },
+    async readBytes(p) { const t = files[norm(p)]; if (t === undefined) throw new Error('Bibliotheek niet gevonden'); return enc.encode(t); },
+    async writeBytes(p, b) { files[norm(p)] = dec8.decode(b); },
+    async mkdir() {},
+    async remove(p) { delete files[norm(p)]; },
+    async rename(a, b) { files[norm(b)] = files[norm(a)]; delete files[norm(a)]; }
+  };
+})();
+
+const pc = {
+  handle: null,
+  label() { return '💻 ' + (this.handle ? this.handle.name : '') + ' (pc)'; },
+  async getDir(p, create) { let h = this.handle; for (const s of norm(p).split('/').filter(Boolean)) h = await h.getDirectoryHandle(s, { create: !!create }); return h; },
+  async list(p) { const d = await this.getDir(p); const r = []; for await (const [n, h] of d.entries()) r.push({ name: n, dir: h.kind === 'directory', size: 0 }); return r; },
+  async readBytes(p) { const d = await this.getDir(dirname(p)); const f = await (await d.getFileHandle(basename(p))).getFile(); return new Uint8Array(await f.arrayBuffer()); },
+  async writeBytes(p, b) { const d = await this.getDir(dirname(p), true); const fh = await d.getFileHandle(basename(p), { create: true }); const w = await fh.createWritable(); await w.write(b); await w.close(); },
+  async mkdir(p) { await this.getDir(p, true); },
+  async remove(p) { const d = await this.getDir(dirname(p)); await d.removeEntry(basename(p), { recursive: true }); },
+  async rename(a, b) { await copyTree(this, a, this, b); await this.remove(a); }
+};
+
+const LIST_PY = `import os
+try:
+    import json
+except ImportError:
+    import ujson as json
+def _w(p, d):
+    o = []
+    for e in os.ilistdir(p):
+        n = e[0]
+        fp = p.rstrip('/') + '/' + n
+        if e[1] == 0x4000:
+            o.append([n, 1, 0, _w(fp, d + 1) if d < 4 else []])
+        else:
+            o.append([n, 0, e[3] if len(e) > 3 else 0, None])
+    return o
+print(json.dumps(_w('/', 0)))
+`;
+const pyStr = s => JSON.stringify(s);
+const hex = b => { let s = ''; for (const x of b) s += (x < 16 ? '0' : '') + x.toString(16); return s; };
+const unhex = h => { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; };
+async function picoMkdirs(p) {
+  const parts = norm(p).split('/').filter(Boolean); let cur = '';
+  let code = 'import os\n';
+  for (const s of parts) { cur += '/' + s; code += 'try:\n    os.mkdir(' + pyStr(cur) + ')\nexcept OSError:\n    pass\n'; }
+  if (parts.length) await execOrThrow(code);
+}
+async function picoWriteRaw(path, bytes) {
+  await picoMkdirs(dirname(path));
+  await execOrThrow('import ubinascii\nf=open(' + pyStr(path) + ',"wb")');
+  try {
+    for (let i = 0; i < bytes.length; i += 1000) await execOrThrow('f.write(ubinascii.unhexlify("' + hex(bytes.slice(i, i + 1000)) + '"))');
+  } finally { await execOrThrow('f.close()'); }
+}
+const pico = {
+  cache: null,
+  label: () => '🍓 USB-Pico' + (machineInfo ? ' (' + machineInfo.split('|')[0].trim() + ')' : ''),
+  async tree() {
+    if (progRunning) throw new Error('Pico is bezig met een programma');
+    if (!this.cache) this.cache = JSON.parse((await session(() => execOrThrow(LIST_PY))).trim());
+    return this.cache;
+  },
+  async list(p) {
+    let node = await this.tree();
+    for (const seg of norm(p).split('/').filter(Boolean)) { const e = node.find(x => x[0] === seg && x[1]); if (!e) return []; node = e[3] || []; }
+    return node.map(e => ({ name: e[0], dir: !!e[1], size: e[2] }));
+  },
+  async readBytes(p) {
+    const h = await session(() => execOrThrow('import ubinascii\nf=open(' + pyStr(norm(p)) + ',"rb")\nwhile True:\n    b=f.read(512)\n    if not b:\n        break\n    print(ubinascii.hexlify(b).decode())\nf.close()', { timeout: 60000 }));
+    return unhex(h.replace(/\s+/g, ''));
+  },
+  async writeBytes(p, b) { await session(() => picoWriteRaw(norm(p), b)); this.cache = null; },
+  async writeMany(files) { await session(async () => { for (const f of files) await picoWriteRaw(f.path, f.bytes); }); this.cache = null; },
+  async mkdir(p) { await session(() => picoMkdirs(norm(p))); this.cache = null; },
+  async remove(p) {
+    p = norm(p); if (p === '/') throw new Error('Hoofdmap kun je niet verwijderen');
+    await session(() => execOrThrow('import os\ndef _rm(p):\n    try:\n        os.listdir(p)\n    except OSError:\n        os.remove(p)\n        return\n    for n in os.listdir(p):\n        _rm(p + "/" + n)\n    os.rmdir(p)\n_rm(' + pyStr(p) + ')'));
+    this.cache = null;
+  },
+  async rename(a, b) { await session(async () => { await picoMkdirs(dirname(b)); await execOrThrow('import os\nos.rename(' + pyStr(norm(a)) + ',' + pyStr(norm(b)) + ')'); }); this.cache = null; }
+};
+
+const roots = { local, simlib, pc, pico };
+
+async function isDirOf(rk, p) {
+  p = norm(p); if (p === '/') return true;
+  const e = (await roots[rk].list(dirname(p))).find(x => x.name === basename(p));
+  return !!(e && e.dir);
+}
+async function existsIn(rk, p) {
+  p = norm(p); if (p === '/') return true;
+  try { return (await roots[rk].list(dirname(p))).some(x => x.name === basename(p)); } catch { return false; }
+}
+async function copyTree(srcRoot, sp, dstRoot, dp) {
+  const rk = Object.keys(roots).find(k => roots[k] === srcRoot);
+  if (await isDirOf(rk, sp)) {
+    await dstRoot.mkdir(dp);
+    for (const e of await srcRoot.list(sp)) await copyTree(srcRoot, joinp(sp, e.name), dstRoot, joinp(dp, e.name));
+  } else await dstRoot.writeBytes(dp, await srcRoot.readBytes(sp));
+}
+
+/* ---------- Bestandsboom & Tabs ---------- */
+let sel = 'local:/', current = null, renderSeq = 0;
+const expanded = new Set(['local:/', 'pico:/', 'pc:/']);
+const docs = new Map();
+
+async function renderTree() {
+  const my = ++renderSeq; const frag = document.createDocumentFragment();
+  const order = ['local', 'simlib']; if (pc.handle) order.push('pc'); if (connected) order.push('pico');
+  for (const rk of order) await addNode(frag, rk, '/', 0, true, true);
+  if (my === renderSeq) $('#tree').replaceChildren(frag);
+}
+async function addNode(c, rk, p, depth, dir, isRoot) {
+  const id = mkId(rk, p), row = document.createElement('div');
+  row.className = 'row' + (isRoot ? ' root ' + rk : '') + (id === sel ? ' sel' : '') + (id === current ? ' cur' : '');
+  row.style.paddingLeft = (8 + depth * 13) + 'px';
+  const tw = document.createElement('span'); tw.className = 'tw'; tw.textContent = dir ? (expanded.has(id) ? '▾' : '▸') : '';
+  row.append(tw, isRoot ? roots[rk].label() : (dir ? '📁 ' : '📄 ') + basename(p));
+  row.onclick = async () => {
+    sel = id;
+    if (dir) { expanded.has(id) ? expanded.delete(id) : expanded.add(id); await renderTree(); }
+    else await openFile(id);
+  };
+  c.appendChild(row);
+  if (dir && expanded.has(id)) {
+    let es;
+    try { es = await roots[rk].list(p); }
+    catch (e) { const r = document.createElement('div'); r.className = 'row errrow'; r.style.paddingLeft = (22 + depth * 13) + 'px'; r.textContent = '⚠ ' + e.message; c.appendChild(r); return; }
+    es.sort((a, b) => a.dir === b.dir ? a.name.localeCompare(b.name) : (a.dir ? -1 : 1));
+    for (const e of es) await addNode(c, rk, joinp(p, e.name), depth + 1, e.dir, false);
+  }
+}
+const targetDir = async () => { const { rk, path } = parseId(sel); return { rk: rk === 'simlib' ? 'local' : rk, path: (rk !== 'simlib' && await isDirOf(rk, path)) ? path : (rk === 'simlib' ? '/' : dirname(path)) }; };
+
+async function openFile(id) {
+  if (!docs.has(id)) {
+    const { rk, path } = parseId(id);
+    let bytes;
+    try { setStatus('bestand laden…'); bytes = await roots[rk].readBytes(path); }
+    catch (e) { out('Openen mislukt: ' + e.message, 'err'); updateUi(); return; }
+    updateUi();
+    if (bytes.length > 400000) { out('Dit bestand is te groot om te openen.', 'err'); return; }
+    if (bytes.includes(0)) { out('Binaire bestanden (.mpy) kun je niet bewerken in de editor.', 'err'); return; }
+    docs.set(id, new CodeMirror.Doc(dec8.decode(bytes), /\.py$/.test(path) ? 'python' : 'text/plain'));
+  }
+  switchTo(id);
+}
+function switchTo(id) { current = id; cm.swapDoc(docs.get(id)); renderTabs(); renderTree(); cm.focus(); }
+function renderTabs() {
+  const t = $('#tabs'); t.innerHTML = '';
+  for (const [id, d] of docs) {
+    const { rk, path } = parseId(id);
+    const el = document.createElement('div'); el.className = 'tab' + (id === current ? ' on' : ''); el.onclick = () => switchTo(id);
+    const name = document.createElement('span'); name.textContent = basename(path);
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = d.isClean() ? '' : '●';
+    el.append(name);
+    if (rk === 'pico') { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'Pico'; el.append(b); }
+    if (rk === 'simlib') { const b = document.createElement('span'); b.className = 'badge lib'; b.textContent = '/lib'; el.append(b); }
+    const x = document.createElement('span'); x.className = 'x'; x.textContent = '✕'; x.onclick = ev => { ev.stopPropagation(); closeTab(id); };
+    el.append(dot, x); t.appendChild(el);
+  }
+}
+function closeTab(id) {
+  const d = docs.get(id);
+  if (d && !d.isClean() && !confirm('Niet-opgeslagen wijzigingen in ' + basename(parseId(id).path) + ' weggooien?')) return;
+  docs.delete(id);
+  if (current === id) {
+    const next = [...docs.keys()].pop();
+    if (next) switchTo(next); else { current = null; cm.swapDoc(new CodeMirror.Doc('', 'python')); renderTabs(); renderTree(); }
+  } else renderTabs();
+}
+async function saveAll() {
+  for (const [id, d] of docs) {
+    if (d.isClean()) continue;
+    const { rk, path } = parseId(id);
+    try {
+      setStatus('opslaan…'); await roots[rk].writeBytes(path, enc.encode(d.getValue())); d.markClean();
+      if (rk === 'pico') out('Opgeslagen op de USB-Pico: ' + path, 'sys');
+    } catch (e) { out('Opslaan mislukt (' + basename(path) + '): ' + e.message, 'err'); }
+  }
+  updateUi(); renderTabs(); renderTree();
+}
+
+/* ---------- Bestandsacties ---------- */
+const undoStack = [];
+const pushUndo = (label, fn) => { undoStack.push({ label, fn }); if (undoStack.length > 30) undoStack.shift(); };
+async function snapshot(rk, p) {
+  if (await isDirOf(rk, p)) { const kids = []; for (const e of await roots[rk].list(p)) kids.push([e.name, await snapshot(rk, joinp(p, e.name))]); return { dir: true, kids }; }
+  return { data: await roots[rk].readBytes(p) };
+}
+async function restoreSnap(rk, p, s) {
+  if (s.dir) { await roots[rk].mkdir(p); for (const [n, k] of s.kids) await restoreSnap(rk, joinp(p, n), k); }
+  else await roots[rk].writeBytes(p, s.data);
+}
+function dropDocs(rk, p) {
+  for (const id of [...docs.keys()]) { const q = parseId(id); if (q.rk === rk && (q.path === p || q.path.startsWith(p + '/'))) { docs.get(id).markClean(); closeTab(id); } }
+}
+async function guard(fn) {
+  try { setStatus('bezig…'); await fn(); } catch (e) { out(e.message, 'err'); }
+  updateUi(); renderTabs(); await renderTree();
+}
+$('#bNewFile').onclick = () => guard(async () => {
+  const n = prompt('Naam van het nieuwe bestand (bv. oefening1.py):'); if (!n) return;
+  const { rk, path } = await targetDir(), p = joinp(path, n);
+  if (await existsIn(rk, p)) { alert('Bestaat al.'); return; }
+  await roots[rk].writeBytes(p, new Uint8Array(0)); expanded.add(mkId(rk, path)); sel = mkId(rk, p);
+  pushUndo('nieuw bestand ' + n, async () => { dropDocs(rk, p); await roots[rk].remove(p); });
+  await openFile(sel);
+});
+$('#bNewDir').onclick = () => guard(async () => {
+  const n = prompt('Naam van de nieuwe map:'); if (!n) return;
+  const { rk, path } = await targetDir(), p = joinp(path, n);
+  if (await existsIn(rk, p)) { alert('Bestaat al.'); return; }
+  await roots[rk].mkdir(p); expanded.add(mkId(rk, path)); expanded.add(mkId(rk, p));
+  pushUndo('nieuwe map ' + n, async () => { await roots[rk].remove(p); });
+});
+$('#bRename').onclick = () => guard(async () => {
+  const { rk, path } = parseId(sel); if (path === '/' || rk === 'simlib') return;
+  const n = prompt('Nieuwe naam:', basename(path)); if (!n || n === basename(path)) return;
+  const np = joinp(dirname(path), n); if (await existsIn(rk, np)) { alert('Bestaat al.'); return; }
+  await saveAll(); dropDocs(rk, path);
+  await roots[rk].rename(path, np); sel = mkId(rk, np);
+  pushUndo('hernoemd ' + basename(path), async () => { dropDocs(rk, np); await roots[rk].rename(np, path); });
+});
+$('#bDel').onclick = () => guard(async () => {
+  const { rk, path } = parseId(sel); if (path === '/' || rk === 'simlib') return;
+  if (!confirm('"' + basename(path) + '" verwijderen?')) return;
+  await saveAll();
+  const s = await snapshot(rk, path); dropDocs(rk, path); await roots[rk].remove(path);
+  pushUndo('verwijderd: ' + basename(path), async () => { await restoreSnap(rk, path, s); });
+  sel = mkId(rk, '/');
+});
+$('#bUndoF').onclick = () => guard(async () => {
+  const u = undoStack.pop(); if (!u) { out('Geen bestandsactie om ongedaan te maken.', 'sys'); return; }
+  await u.fn(); out('Ongedaan gemaakt: ' + u.label, 'sys');
+});
+$('#bUp').onclick = () => $('#upload').click();
+$('#upload').onchange = e => { const files = [...e.target.files]; e.target.value = ''; guard(async () => {
+  const { rk, path } = await targetDir();
+  for (const f of files) await roots[rk].writeBytes(joinp(path, f.name), new Uint8Array(await f.arrayBuffer()));
+  expanded.add(mkId(rk, path)); out(files.length + ' bestand(en) geüpload.', 'sys');
+}); };
+$('#bRef').onclick = () => guard(async () => { roots.pico.cache = null; });
+async function copySel(dest) {
+  const { rk, path } = parseId(sel);
+  if (rk === dest) { out('Selecteer eerst een bestand aan de andere kant.', 'sys'); return; }
+  if (dest === 'local' && rk !== 'pico') { out('Selecteer een bestand op de USB-Pico.', 'sys'); return; }
+  if (path === '/' && !confirm('Alles kopiëren?')) return;
+  await saveAll();
+  const dstPath = rk === 'simlib' ? joinp('/lib', basename(path)) : path;
+  if (dest === 'pico') await ensureLibsOnPico();
+  out('Kopiëren: ' + basename(path) + ' → ' + roots[dest].label() + dstPath, 'sys');
+  await copyTree(roots[rk], path, roots[dest], dstPath);
+  expanded.add(mkId(dest, '/')); out('✔ Gekopieerd.', 'ok');
+}
+$('#bToPico').onclick = () => guard(() => copySel('pico'));
+$('#bFromPico').onclick = () => guard(() => copySel('local'));
+$('#bLibsToPico').onclick = () => guard(async () => { await ensureLibsOnPico(true); });
+$('#btnMain').onclick = () => guard(async () => {
+  if (await existsIn('pico', '/main.py') && !confirm('/main.py op de USB-Pico overschrijven?')) return;
+  await ensureLibsOnPico();
+  await roots.pico.writeBytes('/main.py', enc.encode(cm.getValue()));
+  out('✔ Code opgeslagen als /main.py op de USB-Pico.', 'ok');
+});
+$('#btnSave').onclick = () => saveAll();
+$('#btnPc').onclick = async () => {
+  if (!window.showDirectoryPicker) { out('Deze browser kan geen pc-map koppelen. Gebruik Chrome of Edge.', 'err'); return; }
+  try {
+    pc.handle = await showDirectoryPicker({ mode: 'readwrite' }); expanded.add('pc:/'); sel = 'pc:/';
+    out('Map "' + pc.handle.name + '" gekoppeld.', 'sys'); await renderTree();
+  } catch (e) { if (e.name !== 'AbortError') out('Koppelen mislukt: ' + e.message, 'err'); }
+};
+
+/* ==========================================================================
+   PICOGO – VIRTUELE ROBOT: wereld, sensoren, scherm, geluid
+   ========================================================================== */
+const S = 5;                                   // pixels per cm in het tekenvlak
+const ARENA = { w: 200, h: 140 };              // cm
+const BOT = { track: 8.6, vmax: 35, rad: 5.8, sonarX: 5.2 };
+const IR_RANGE = 14, SONAR_MAX = 400, SONAR_MIN = 2;
+const DEG = Math.PI / 180;
+const FLOOR_LUM = 0.94, LINE_LUM = 0.07, LINE_W = 2.6;
+const WHITE_LV = [105, 120, 98, 125, 110], BLACK_LV = [870, 905, 880, 850, 895];
+
+const hw = {
+  pinOut: new Map(), pinPwm: new Map(),
+  leds: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+  lcdBl: 1, uart: new Map(), remoteCode: -1,
+  battV: 3.95, coreTemp: 24, muted: false, speedMul: 1, noise: false,
+  trail: false, showSens: true, tool: 'move'
+};
+const robot = { x: 100, y: 100, th: -90 * DEG, vL: 0, vR: 0, sx: 100, sy: 100, sth: -90 * DEG, moving: false };
+let obstacles = [];
+let sceneKey = 'obstakels';
+
+/* ---------- scènes ---------- */
+function ellipsePts(cx, cy, rx, ry, n) {
+  const p = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; p.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } return p;
+}
+function eightPts(cx, cy, a, n) {
+  const p = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; const d = 1 + Math.sin(t) ** 2; p.push([cx + a * Math.cos(t) / d, cy + 1.9 * a * Math.sin(t) * Math.cos(t) / d]); } return p;
+}
+const R_ = (x, y, w, h) => ({ t: 'r', x, y, w, h });
+const C_ = (x, y, r) => ({ t: 'c', x, y, r });
+const OVAL = ellipsePts(100, 70, 70, 40, 160);
+const SCENES = {
+  leeg: { name: 'Lege arena', start: [100, 100, -90], obs: [] },
+  obstakels: { name: 'Obstakels', start: [100, 125, -90], obs: [R_(40, 25, 32, 12), R_(125, 55, 12, 42), C_(80, 85, 8), C_(160, 25, 7)] },
+  doolhof: { name: 'Doolhof', start: [175, 122, 180], obs: [R_(0, 33, 150, 4), R_(50, 68, 150, 4), R_(0, 103, 150, 4)] },
+  ovaal: { name: 'Lijn: ovaal', start: [100, 30, 0], track: OVAL },
+  acht: { name: 'Lijn: acht', start: null, track: eightPts(100, 70, 72, 200), startIdx: 8 },
+  parcours: { name: 'Lijn: parcours met bochten', start: [25, 100, -90], track: [[25, 115], [25, 30], [75, 30], [75, 85], [125, 85], [125, 30], [175, 30], [175, 115], [25, 115]] },
+  lijn_obstakel: { name: 'Lijn + obstakel op de baan', start: [100, 30, 0], track: OVAL, obs: [R_(163, 60, 10, 20)] }
+};
+for (const k of Object.keys(SCENES)) { const o = document.createElement('option'); o.value = k; o.textContent = SCENES[k].name; $('#selScene').appendChild(o); }
+
+/* ---------- vloer (voor de lijnsensor) ---------- */
+const floorC = document.createElement('canvas'); floorC.width = ARENA.w * S; floorC.height = ARENA.h * S;
+const fctx = floorC.getContext('2d', { willReadFrequently: true });
+function floorStroke(pts, close, color, w) {
+  fctx.strokeStyle = color; fctx.lineWidth = w * S; fctx.lineJoin = 'round'; fctx.lineCap = 'round';
+  fctx.beginPath(); pts.forEach((p, i) => i ? fctx.lineTo(p[0] * S, p[1] * S) : fctx.moveTo(p[0] * S, p[1] * S));
+  if (close) fctx.closePath(); fctx.stroke();
+}
+function clearFloor() { fctx.fillStyle = '#f2efe6'; fctx.fillRect(0, 0, floorC.width, floorC.height); }
+const trailC = document.createElement('canvas'); trailC.width = floorC.width; trailC.height = floorC.height;
+const tctx = trailC.getContext('2d');
+
+function loadScene(key) {
+  sceneKey = key; const sc = SCENES[key];
+  clearFloor(); tctx.clearRect(0, 0, trailC.width, trailC.height);
+  if (sc.track) floorStroke(sc.track, key !== 'parcours' || true, '#101010', LINE_W);
+  obstacles = (sc.obs || []).map(o => Object.assign({}, o));
+  let st = sc.start;
+  if (!st) { const a = sc.track[sc.startIdx], b = sc.track[sc.startIdx + 1]; st = [a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]) / DEG]; }
+  robot.sx = st[0]; robot.sy = st[1]; robot.sth = st[2] * DEG;
+  placeRobot(); $('#selScene').value = key;
+}
+function placeRobot() { robot.x = robot.sx; robot.y = robot.sy; robot.th = robot.sth; robot.vL = robot.vR = 0; tctx.clearRect(0, 0, trailC.width, trailC.height); }
+
+/* ---------- motoren en natuurkunde ---------- */
+function motorDrive() {
+  const g = n => hw.pinOut.get(n) ? 1 : 0;
+  const dA = (hw.pinPwm.get(16) || { duty: 0 }).duty / 65535, dB = (hw.pinPwm.get(21) || { duty: 0 }).duty / 65535;
+  const dirA = g(17) && !g(18) ? 1 : (g(18) && !g(17) ? -1 : 0);
+  const dirB = g(20) && !g(19) ? 1 : (g(19) && !g(20) ? -1 : 0);
+  return { l: dirA * dA, r: dirB * dB };
+}
+const wheelSpeed = d => { const a = Math.abs(d); if (a < 0.05) return 0; return Math.sign(d) * (a - 0.05) / 0.95 * BOT.vmax; };
+function stepPhysics(dt) {
+  dt *= hw.speedMul;
+  const m = motorDrive();
+  robot.vL = wheelSpeed(m.l); robot.vR = wheelSpeed(m.r);
+  const v = (robot.vL + robot.vR) / 2, w = (robot.vL - robot.vR) / BOT.track;
+  const px = robot.x, py = robot.y;
+  robot.th += w * dt; robot.x += v * Math.cos(robot.th) * dt; robot.y += v * Math.sin(robot.th) * dt;
+  resolveCollisions();
+  robot.moving = Math.abs(v) > 0.2 || Math.abs(w) > 0.02;
+  if (hw.trail && (Math.abs(robot.x - px) + Math.abs(robot.y - py)) > 0.05) {
+    tctx.strokeStyle = 'rgba(255,140,0,.75)'; tctx.lineWidth = 0.8 * S; tctx.lineCap = 'round';
+    tctx.beginPath(); tctx.moveTo(px * S, py * S); tctx.lineTo(robot.x * S, robot.y * S); tctx.stroke();
+  }
+}
+function resolveCollisions() {
+  const R = BOT.rad;
+  robot.x = Math.min(Math.max(robot.x, R), ARENA.w - R); robot.y = Math.min(Math.max(robot.y, R), ARENA.h - R);
+  for (const o of obstacles) {
+    if (o.t === 'r') {
+      const cx = Math.min(Math.max(robot.x, o.x), o.x + o.w), cy = Math.min(Math.max(robot.y, o.y), o.y + o.h);
+      let dx = robot.x - cx, dy = robot.y - cy; const d = Math.hypot(dx, dy);
+      if (d < R) {
+        if (d > 1e-6) { robot.x += dx / d * (R - d); robot.y += dy / d * (R - d); }
+        else { const l = robot.x - o.x, r = o.x + o.w - robot.x, t = robot.y - o.y, b = o.y + o.h - robot.y, m = Math.min(l, r, t, b);
+          if (m === l) robot.x = o.x - R; else if (m === r) robot.x = o.x + o.w + R; else if (m === t) robot.y = o.y - R; else robot.y = o.y + o.h + R; }
+      }
+    } else {
+      const dx = robot.x - o.x, dy = robot.y - o.y, d = Math.hypot(dx, dy), m = R + o.r;
+      if (d < m) { const u = d > 1e-6 ? d : 1; robot.x = o.x + (d > 1e-6 ? dx : 1) / u * m; robot.y = o.y + (d > 1e-6 ? dy : 0) / u * m; }
+    }
+  }
+}
+let lastT = performance.now();
+setInterval(() => { const t = performance.now(); const dt = Math.min((t - lastT) / 1000, 0.1); lastT = t; stepPhysics(dt); }, 16);
+
+/* ---------- sensoren ---------- */
+function rayDist(ox, oy, ang, maxLen) {
+  const dx = Math.cos(ang), dy = Math.sin(ang); let best = maxLen;
+  const tx = dx > 1e-9 ? (ARENA.w - ox) / dx : (dx < -1e-9 ? -ox / dx : Infinity);
+  const ty = dy > 1e-9 ? (ARENA.h - oy) / dy : (dy < -1e-9 ? -oy / dy : Infinity);
+  best = Math.min(best, tx, ty);
+  for (const o of obstacles) {
+    if (o.t === 'r') {
+      let t0 = -Infinity, t1 = Infinity, ok = true;
+      for (const [p, d, lo, hi] of [[ox, dx, o.x, o.x + o.w], [oy, dy, o.y, o.y + o.h]]) {
+        if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { ok = false; break; } }
+        else { let a = (lo - p) / d, b = (hi - p) / d; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
+      }
+      if (ok && t1 >= Math.max(t0, 0)) best = Math.min(best, Math.max(t0, 0));
+    } else {
+      const fx = ox - o.x, fy = oy - o.y, b = fx * dx + fy * dy, c = fx * fx + fy * fy - o.r * o.r, disc = b * b - c;
+      if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t >= 0) best = Math.min(best, t); else if (c < 0) best = 0; }
+    }
+  }
+  return Math.max(0, best);
+}
+const fwd = () => [Math.cos(robot.th), Math.sin(robot.th)];
+const rgt = () => [-Math.sin(robot.th), Math.cos(robot.th)];
+function botPt(a, l) { const f = fwd(), r = rgt(); return [robot.x + f[0] * a + r[0] * l, robot.y + f[1] * a + r[1] * l]; }
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+function sonarCm() {
+  const [ox, oy] = botPt(BOT.sonarX, 0); let d = SONAR_MAX;
+  for (const a of [-12, -6, 0, 6, 12]) d = Math.min(d, rayDist(ox, oy, robot.th + a * DEG, SONAR_MAX));
+  if (hw.noise) d += gauss() * 0.4;
+  return d < SONAR_MIN ? SONAR_MIN : d;
+}
+function irState() {      // 0 = obstakel
+  const [lx, ly] = botPt(4.8, -3.8), [rx, ry] = botPt(4.8, 3.8);
+  const l = rayDist(lx, ly, robot.th - 22 * DEG, IR_RANGE) < IR_RANGE - 0.01;
+  const r = rayDist(rx, ry, robot.th + 22 * DEG, IR_RANGE) < IR_RANGE - 0.01;
+  return { l, r };
+}
+function lineRaw() {
+  const out = [];
+  for (let i = 0; i < 5; i++) {
+    const [x, y] = botPt(4.6, (i - 2) * 1.5); const px = Math.round(x * S), py = Math.round(y * S);
+    let lum = FLOOR_LUM;
+    try { const d = fctx.getImageData(px - 1, py - 1, 3, 3).data; let s = 0; for (let k = 0; k < d.length; k += 4) s += 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; lum = s / 9 / 255; } catch {}
+    const t = Math.min(1, Math.max(0, (FLOOR_LUM - lum) / (FLOOR_LUM - LINE_LUM)));
+    let v = WHITE_LV[i] + (BLACK_LV[i] - WHITE_LV[i]) * t + (Math.random() - .5) * 4 + (hw.noise ? gauss() * 12 : 0);
+    out.push(Math.min(1023, Math.max(0, Math.round(v))));
+  }
+  return out;
+}
+
+/* ---------- LCD (240 x 135, petme128-lettertype zoals MicroPython framebuf) ---------- */
+const LCD_W = 240, LCD_H = 135;
+const FONT = Uint8Array.from(atob('AAAAAAAAAAAAAABPTwAAAAAHBwAABwcAFH9/FBR/fxQAJC5razoSAABjMxgMZmMAADJ/TU13clAAAAAEBgMBAAAAHD5jQQAAAABBYz4cAAAIKj4cHD4qCAAICD4+CAgAAACA4GAAAAAACAgICAgIAAAAAGBgAAAAAEBgMBgMBgIAPn9JRX8+AABARH9/QEAAAGJzUUlPRgAAImNJSX82AAAYGBQWf38QACdnRUV9OQAAPn9JSXsyAAADA3l9BwMAADZ/SUl/NgAAJm9JSX8+AAAAACQkAAAAAACA5GQAAAAACBw2Y0FBAAAUFBQUFBQAAEFBYzYcCAAAAgNRWQ8GAAA+f0FNTy4AAHx+Cwt+fAAAf39JSX82AAA+f0FBYyIAAH9/QWM+HAAAf39JSUFBAAB/fwkJAQEAAD5/QUl7OgAAf38ICH9/AAAAQX9/QQAAACBgQX8/AQAAf38cNmNBAAB/f0BAQEAAAH9/BgwGf38Af38OHH9/AAA+f0FBfz4AAH9/CQkPBgAAHj8hYX9eAAB/fxk5b0YAACZvSUl7MgAAAQF/fwEBAAA/f0BAfz8AAB8/YGA/HwAAf38wGDB/fwBjdxwcd2MAAAcPeHgPBwAAYXFZTUdDAAAAf39BQQAAAAIGDBgwYEAAAEFBf38AAAAIDAYGDAgAwMDAwMDAwMAAAAEDBgQAAAAgdFRUfHgAAH9/RER8OAAAOHxERGwoAAA4fEREf38AADh8VFRcWAAACH5/CQMCAACYvKSk/HwAAH9/BAR8eAAAAAB9fQAAAABAwICA/X0AAH9/MDhsRAAAAEF/f0AAAAB8fBgwGHx8AHx8BAR8eAAAOHxERHw4AAD8/CQkPBgAABg8JCT8/AAAfHwEBAwIAABIXFRUdCAABAQ/f0RkIAAAPHxAQHw8AAAcPGBgPBwAABx8MBgwfBwARGw4OGxEAACcvKCg/HwAAERkdFxMRAAACAg+d0FBAAAAAP//AAAAAEFBdz4ICAAAAgMBAwIDAapVqlWqVapV'), c => c.charCodeAt(0));
+const lcdCanvas = $('#lcdCanvas'), lcdCtx = lcdCanvas.getContext('2d');
+const fb16 = new Uint16Array(LCD_W * LCD_H), fb32 = new Uint32Array(LCD_W * LCD_H);
+const lcdImg = new ImageData(new Uint8ClampedArray(fb32.buffer), LCD_W, LCD_H);
+const rgbaCache = new Map();
+function rgba(v) {
+  let c = rgbaCache.get(v); if (c !== undefined) return c;
+  const s = ((v & 0xFF) << 8) | ((v >> 8) & 0xFF);
+  const r = Math.round(((s >> 11) & 31) * 255 / 31), g = Math.round(((s >> 5) & 63) * 255 / 63), b = Math.round((s & 31) * 255 / 31);
+  c = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; rgbaCache.set(v, c); return c;
+}
+function px(x, y, v) { if (x < 0 || y < 0 || x >= LCD_W || y >= LCD_H) return; const i = y * LCD_W + x; fb16[i] = v; fb32[i] = rgba(v); }
+function fillRect(x, y, w, h, v) {
+  const x0 = Math.max(0, x), y0 = Math.max(0, y), x1 = Math.min(LCD_W, x + w), y1 = Math.min(LCD_H, y + h), c = rgba(v);
+  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { fb16[j * LCD_W + i] = v; fb32[j * LCD_W + i] = c; }
+}
+function lcdLine(x0, y0, x1, y1, v) {
+  let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy, n = 0;
+  for (;;) { px(x0, y0, v); if ((x0 === x1 && y0 === y1) || ++n > 2000) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+function lcdEllipse(cx, cy, xr, yr, v, f) {
+  if (xr <= 0 || yr <= 0) { px(cx, cy, v); return; }
+  if (f) { for (let dy = -yr; dy <= yr; dy++) { const w = Math.round(xr * Math.sqrt(1 - (dy * dy) / (yr * yr))); fillRect(cx - w, cy + dy, 2 * w + 1, 1, v); } return; }
+  const n = 4 * (xr + yr) + 8;
+  for (let i = 0; i < n; i++) { const t = i / n * 2 * Math.PI; px(Math.round(cx + xr * Math.cos(t)), Math.round(cy + yr * Math.sin(t)), v); }
+}
+function lcdText(s, x, y, v, sc) {
+  sc = Math.max(1, sc | 0);
+  for (let k = 0; k < s.length; k++) {
+    let ch = s.charCodeAt(k); if (ch < 32 || ch > 127) ch = 127; const o = (ch - 32) * 8;
+    for (let col = 0; col < 8; col++) { const b = FONT[o + col]; for (let row = 0; row < 8; row++) if (b >> row & 1) fillRect(x + (k * 8 + col) * sc, y + row * sc, sc, sc, v); }
+  }
+}
+function lcdScroll(dx, dy) {
+  const a = fb16.slice(), n = new Uint16Array(a.length);
+  for (let y = 0; y < LCD_H; y++) for (let x = 0; x < LCD_W; x++) { const sx = x - dx, sy = y - dy; if (sx >= 0 && sy >= 0 && sx < LCD_W && sy < LCD_H) n[y * LCD_W + x] = a[sy * LCD_W + sx]; else n[y * LCD_W + x] = fb16[y * LCD_W + x]; }
+  for (let i = 0; i < n.length; i++) { fb16[i] = n[i]; fb32[i] = rgba(n[i]); }
+}
+function lcdShow() { lcdCtx.putImageData(lcdImg, 0, 0); lcdDirty = true; }
+let lcdDirty = false;
+function lcdExec(cmds) {
+  for (const c of cmds) {
+    switch (c[0]) {
+      case 'init': fb16.fill(0); fb32.fill(rgba(0)); lcdShow(); break;
+      case 'f': fb16.fill(c[1]); fb32.fill(rgba(c[1])); break;
+      case 'r': if (c[6]) fillRect(c[1], c[2], c[3], c[4], c[5]); else { fillRect(c[1], c[2], c[3], 1, c[5]); fillRect(c[1], c[2] + c[4] - 1, c[3], 1, c[5]); fillRect(c[1], c[2], 1, c[4], c[5]); fillRect(c[1] + c[3] - 1, c[2], 1, c[4], c[5]); } break;
+      case 'h': fillRect(c[1], c[2], c[3], 1, c[4]); break;
+      case 'v': fillRect(c[1], c[2], 1, c[3], c[4]); break;
+      case 'l': lcdLine(c[1], c[2], c[3], c[4], c[5]); break;
+      case 'e': lcdEllipse(c[1], c[2], c[3], c[4], c[5], c[6]); break;
+      case 'p': px(c[1], c[2], c[3]); break;
+      case 't': lcdText(String(c[1]), c[2], c[3], c[4], c[5]); break;
+      case 's': lcdScroll(c[1], c[2]); break;
+      case 'bl': hw.lcdBl = c[1]; lcdCanvas.style.opacity = c[1] ? 1 : 0.08; break;
+      case 'show': lcdShow(); break;
+    }
+  }
+}
+lcdCtx.fillStyle = '#000'; lcdCtx.fillRect(0, 0, LCD_W, LCD_H);
+
+/* ---------- UART / Bluetooth ---------- */
+const uartOf = id => { let u = hw.uart.get(id); if (!u) { u = { rx: [] }; hw.uart.set(id, u); } return u; };
+const btTerm = $('#btTerm');
+function btLog(cls, text) {
+  const d = document.createElement('div'); d.className = cls; d.textContent = (cls === 'rx' ? '→ Pico: ' : '← Pico: ') + text; btTerm.appendChild(d);
+  while (btTerm.childNodes.length > 80) btTerm.removeChild(btTerm.firstChild); btTerm.scrollTop = btTerm.scrollHeight;
+}
+function btSend(text) { const u = uartOf(0); for (const b of enc.encode(text)) u.rx.push(b); btLog('rx', text); }
+let txBuf = '';
+function uartTx(bytes) {
+  txBuf += dec8.decode(Uint8Array.from(bytes));
+  const flush = () => { if (txBuf) { btLog('tx', txBuf); txBuf = ''; } };
+  clearTimeout(uartTx.t); uartTx.t = setTimeout(flush, 60);
+}
+
+/* ---------- RPC: wat Python van de hardware vraagt ---------- */
+const remoteLine = () => 1;
+function readPin(gp) {
+  if (gp === 2) return irState().r ? 0 : 1;
+  if (gp === 3) return irState().l ? 0 : 1;
+  if (gp === 5) return remoteLine();
+  if (gp === 15) return 0;
+  return hw.pinOut.get(gp) ? 1 : 0;
+}
+function adcRaw(gp) {
+  if (gp === 26) return Math.max(0, Math.min(65535, Math.round(hw.battV / 2 / 3.3 * 65535 + (Math.random() - .5) * 60)));
+  if (gp === 4) return Math.round((0.706 - (hw.coreTemp - 27) * 0.001721) / 3.3 * 65535 + (Math.random() - .5) * 40);
+  return 0;
+}
+function applyMotors(l, r, stop) {
+  const set = (pwm, a, b, v) => { hw.pinPwm.set(pwm, { freq: 1000, duty: Math.round(Math.abs(v) * 655.35) }); hw.pinOut.set(a, v < 0 ? 0 : 1); hw.pinOut.set(b, v < 0 ? 1 : 0); };
+  if (stop) { hw.pinPwm.set(16, { freq: 1000, duty: 0 }); hw.pinPwm.set(21, { freq: 1000, duty: 0 }); for (const p of [17, 18, 19, 20]) hw.pinOut.set(p, 0); return; }
+  set(16, 17, 18, l); set(21, 20, 19, r);       // links: AIN2=GP17 / AIN1=GP18, rechts: BIN2=GP20 / BIN1=GP19
+}
+function handleHardwareRpc(q) {
+  switch (q.op) {
+    case 'pin_read': return readPin(q.gp);
+    case 'pin_write': hw.pinOut.set(q.gp, q.val ? 1 : 0); return 0;
+    case 'pwm_set': { const p = hw.pinPwm.get(q.gp) || { freq: 1000, duty: 0 }; if (q.freq !== undefined) p.freq = q.freq; if (q.duty !== undefined) p.duty = q.duty; hw.pinPwm.set(q.gp, p); return 0; }
+    case 'pwm_deinit': hw.pinPwm.delete(q.gp); return 0;
+    case 'adc_read': return adcRaw(q.gp);
+    case 'motors': applyMotors(q.l, q.r, q.stop); return 0;
+    case 'leds': hw.leds = q.px; return 0;
+    case 'line': return lineRaw();
+    case 'ultra': { const d = sonarCm(); return d >= SONAR_MAX ? -1 : d; }
+    case 'ir': { const s = irState(); return [s.l ? 0 : 1, s.r ? 0 : 1]; }
+    case 'remote': return hw.remoteCode;
+    case 'lcd': lcdExec(q.cmds); return 0;
+    case 'lcd_pixel': return fb16[q.y * LCD_W + q.x] || 0;
+    case 'uart_init': uartOf(q.id); return 0;
+    case 'uart_any': return uartOf(q.id).rx.length;
+    case 'uart_read': { const u = uartOf(q.id); const n = q.n < 0 ? u.rx.length : q.n; return u.rx.splice(0, n); }
+    case 'uart_readline': { const u = uartOf(q.id); const i = u.rx.indexOf(10); return u.rx.splice(0, i < 0 ? u.rx.length : i + 1); }
+    case 'uart_write': if (q.id === 0) uartTx(q.data); return 0;
+  }
+  return 0;
+}
+
+/* ---------- geluid ---------- */
+let audioCtx = null, osc = null, gain = null;
+function updateAudio() {
+  let freq = 0, vol = 0;
+  if (!hw.muted) {
+    const p = hw.pinPwm.get(4);
+    if (p && p.duty > 0 && p.freq > 20) { freq = Math.min(p.freq, 8000); vol = 0.1; }
+    else if (hw.pinOut.get(4)) { freq = 2600; vol = 0.08; }
+  }
+  try {
+    if (vol > 0) {
+      if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); osc = audioCtx.createOscillator(); gain = audioCtx.createGain(); osc.type = 'square'; gain.gain.value = 0; osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      osc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.01); gain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.015);
+    } else if (gain) gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.015);
+  } catch {}
+}
+$('#btnMute').onclick = () => { hw.muted = !hw.muted; $('#btnMute').textContent = hw.muted ? '🔇' : '🔊'; updateAudio(); };
+
+function resetHardwareState() {
+  hw.pinOut.clear(); hw.pinPwm.clear(); hw.leds = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]; hw.uart.clear();
+  robot.vL = robot.vR = 0; updateAudio();
+}
+
+/* ---------- tekenen van de arena ---------- */
+const arena = $('#arena'), actx = arena.getContext('2d');
+let preview = null;
+function drawRobot(c) {
+  const f = fwd();
+  c.save(); c.translate(robot.x * S, robot.y * S); c.rotate(robot.th); c.scale(S, S);
+  // wielen
+  for (const [side, v] of [[-1, robot.vL], [1, robot.vR]]) {
+    c.fillStyle = '#16181b'; c.fillRect(-3.4, side * BOT.track / 2 - (side > 0 ? 0.2 : 1.6), 6.8, 1.8);
+    if (Math.abs(v) > 0.5) { c.fillStyle = v > 0 ? 'rgba(95,211,141,.85)' : 'rgba(255,107,107,.85)'; c.fillRect(-3.4, side * BOT.track / 2 - (side > 0 ? 0.2 : 1.6), 6.8, 1.8); }
+  }
+  // chassis
+  c.fillStyle = '#1b3b66'; c.strokeStyle = '#8fb8ee'; c.lineWidth = 0.35;
+  c.beginPath(); c.roundRect(-5.5, -4.8, 11, 9.6, 1.6); c.fill(); c.stroke();
+  // ultrasoon-module
+  c.fillStyle = '#cfd6de'; c.fillRect(4.6, -3.4, 1.6, 6.8); c.fillStyle = '#2a2d31';
+  for (const y of [-1.9, 1.9]) { c.beginPath(); c.arc(5.4, y, 1.15, 0, 7); c.fill(); }
+  // IR-sensoren
+  const ir = irState();
+  for (const [y, hit] of [[-3.8, ir.l], [3.8, ir.r]]) { c.fillStyle = hit ? '#ff5b5b' : '#3b2323'; c.fillRect(4.1, y - 0.6, 1.1, 1.2); }
+  // lijnsensor
+  const raw = lineRaw();
+  for (let i = 0; i < 5; i++) { const g = Math.round(255 - (raw[i] / 1023) * 215); c.fillStyle = `rgb(${g},${g},${g})`; c.beginPath(); c.arc(3.1, (i - 2) * 1.5, 0.5, 0, 7); c.fill(); }
+  // leds
+  const lp = [[3.6, -4.0], [3.6, 4.0], [-4.0, 4.0], [-4.0, -4.0]];
+  hw.leds.forEach((col, i) => {
+    const k = Math.max(col[0], col[1], col[2]) / 255; const [x, y] = lp[i];
+    c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(x, y, 0.8, 0, 7); c.fill();
+    if (k > 0.02) { const g = c.createRadialGradient(x, y, 0, x, y, 3.6); g.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},.95)`); g.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, 3.6, 0, 7); c.fill(); }
+  });
+  // scherm + pijl
+  c.fillStyle = '#05070a'; c.fillRect(-4.2, -2.6, 4.4, 5.2);
+  c.fillStyle = '#e8c36a'; c.beginPath(); c.moveTo(2.9, 0); c.lineTo(1.1, -1.1); c.lineTo(1.1, 1.1); c.closePath(); c.fill();
+  // zoemer + onboard-led
+  const buz = hw.pinOut.get(4) || (hw.pinPwm.get(4) || { duty: 0 }).duty > 0;
+  c.fillStyle = buz ? '#f0b35a' : '#4a4030'; c.beginPath(); c.arc(-4.4, 0, 0.9, 0, 7); c.fill();
+  if (buz) { c.strokeStyle = 'rgba(240,179,90,.7)'; c.lineWidth = 0.25; for (const r of [1.6, 2.4]) { c.beginPath(); c.arc(-4.4, 0, r, Math.PI * .6, Math.PI * 1.4); c.stroke(); } }
+  c.fillStyle = hw.pinOut.get(25) ? '#5fd38d' : '#1d3b2b'; c.beginPath(); c.arc(-2.2, 3.6, 0.45, 0, 7); c.fill();
+  c.restore();
+}
+function drawSensors(c) {
+  const [ox, oy] = botPt(BOT.sonarX, 0); const d = sonarCm();
+  c.save(); c.fillStyle = 'rgba(79,156,247,.14)'; c.strokeStyle = 'rgba(79,156,247,.5)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(ox * S, oy * S);
+  for (let a = -12; a <= 12; a += 4) c.lineTo((ox + Math.cos(robot.th + a * DEG) * d) * S, (oy + Math.sin(robot.th + a * DEG) * d) * S);
+  c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#bfe0ff'; c.font = 'bold 15px system-ui'; const tx = ox + Math.cos(robot.th) * d, ty = oy + Math.sin(robot.th) * d;
+  c.fillText(d.toFixed(0) + ' cm', tx * S + 6, ty * S - 6);
+  const ir = irState();
+  for (const [lat, ang, hit] of [[-3.8, -22, ir.l], [3.8, 22, ir.r]]) {
+    const [x, y] = botPt(4.8, lat); c.strokeStyle = hit ? 'rgba(255,91,91,.95)' : 'rgba(255,200,120,.45)'; c.lineWidth = hit ? 2.5 : 1.5;
+    c.beginPath(); c.moveTo(x * S, y * S); c.lineTo((x + Math.cos(robot.th + ang * DEG) * IR_RANGE) * S, (y + Math.sin(robot.th + ang * DEG) * IR_RANGE) * S); c.stroke();
+  }
+  c.restore();
+}
+function render() {
+  const c = actx; c.clearRect(0, 0, arena.width, arena.height);
+  c.drawImage(floorC, 0, 0);
+  c.strokeStyle = 'rgba(0,0,0,.06)'; c.lineWidth = 1; c.beginPath();
+  for (let x = 20; x < ARENA.w; x += 20) { c.moveTo(x * S, 0); c.lineTo(x * S, arena.height); }
+  for (let y = 20; y < ARENA.h; y += 20) { c.moveTo(0, y * S); c.lineTo(arena.width, y * S); } c.stroke();
+  c.drawImage(trailC, 0, 0);
+  for (const o of obstacles) {
+    if (o.t === 'r') { c.fillStyle = '#8d6e63'; c.strokeStyle = '#4e342e'; c.lineWidth = 2; c.fillRect(o.x * S, o.y * S, o.w * S, o.h * S); c.strokeRect(o.x * S, o.y * S, o.w * S, o.h * S); }
+    else { c.fillStyle = '#6d8cb0'; c.strokeStyle = '#2f4a68'; c.lineWidth = 2; c.beginPath(); c.arc(o.x * S, o.y * S, o.r * S, 0, 7); c.fill(); c.stroke(); }
+  }
+  if (preview) { c.strokeStyle = '#4f9cf7'; c.setLineDash([6, 4]); c.lineWidth = 2; c.strokeRect(preview.x * S, preview.y * S, preview.w * S, preview.h * S); c.setLineDash([]); }
+  if (hw.showSens) drawSensors(c);
+  drawRobot(c);
+  c.strokeStyle = '#333'; c.lineWidth = 6; c.strokeRect(0, 0, arena.width, arena.height);
+  requestAnimationFrame(render);
+}
+
+/* ---------- muis: slepen, tekenen, blokken ---------- */
+let drag = null;
+function cm_(e) { const r = arena.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * ARENA.w, (e.clientY - r.top) / r.height * ARENA.h]; }
+const hitObs = (x, y) => { for (let i = obstacles.length - 1; i >= 0; i--) { const o = obstacles[i]; if (o.t === 'r' ? (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) : Math.hypot(x - o.x, y - o.y) <= o.r) return i; } return -1; };
+arena.addEventListener('pointerdown', e => {
+  const [x, y] = cm_(e); arena.setPointerCapture(e.pointerId); const t = hw.tool;
+  if (t === 'move') {
+    if (Math.hypot(x - robot.x, y - robot.y) < BOT.rad + 3) drag = { k: 'robot', dx: robot.x - x, dy: robot.y - y };
+    else { const i = hitObs(x, y); if (i >= 0) drag = { k: 'obs', i, dx: obstacles[i].x - x, dy: obstacles[i].y - y }; }
+    if (drag) arena.classList.add('dragging');
+  } else if (t === 'draw') { drag = { k: 'draw', last: [x, y] }; floorStroke([[x, y], [x + 0.01, y]], false, '#101010', LINE_W); }
+  else if (t === 'erase') { drag = { k: 'erase', last: [x, y] }; eraseAt(x, y); }
+  else if (t === 'block') drag = { k: 'block', x0: x, y0: y };
+  else if (t === 'cyl') { obstacles.push(C_(x, y, 6)); }
+});
+arena.addEventListener('pointermove', e => {
+  if (!drag) return; const [x, y] = cm_(e);
+  if (drag.k === 'robot') { robot.x = x + drag.dx; robot.y = y + drag.dy; resolveCollisions(); }
+  else if (drag.k === 'obs') { const o = obstacles[drag.i]; o.x = x + drag.dx; o.y = y + drag.dy; }
+  else if (drag.k === 'draw') { floorStroke([drag.last, [x, y]], false, '#101010', LINE_W); drag.last = [x, y]; }
+  else if (drag.k === 'erase') { eraseAt(x, y); }
+  else if (drag.k === 'block') preview = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(x - drag.x0), h: Math.abs(y - drag.y0) };
+});
+function eraseAt(x, y) {
+  floorStroke([[x, y], [x + 0.01, y]], false, '#f2efe6', 5);
+  const i = hitObs(x, y); if (i >= 0) obstacles.splice(i, 1);
+}
+const endDrag = () => {
+  if (drag && drag.k === 'block' && preview && preview.w > 2 && preview.h > 2) obstacles.push(R_(preview.x, preview.y, preview.w, preview.h));
+  drag = null; preview = null; arena.classList.remove('dragging');
+};
+arena.addEventListener('pointerup', endDrag); arena.addEventListener('pointercancel', endDrag);
+arena.addEventListener('wheel', e => { if (hw.tool === 'move') { e.preventDefault(); robot.th += Math.sign(e.deltaY) * 5 * DEG; } }, { passive: false });
+function setTool(t) {
+  hw.tool = t; for (const b of document.querySelectorAll('#toolPill button')) b.classList.toggle('active', b.dataset.tool === t);
+  arena.className = 'tool-' + t;
+}
+for (const b of document.querySelectorAll('#toolPill button')) b.onclick = () => setTool(b.dataset.tool);
+setTool('move');
+$('#selScene').onchange = e => loadScene(e.target.value);
+$('#btnRobotReset').onclick = placeRobot;
+$('#btnRotL').onclick = () => { robot.th -= 15 * DEG; }; $('#btnRotR').onclick = () => { robot.th += 15 * DEG; };
+$('#btnClearFloor').onclick = clearFloor;
+$('#btnClearObs').onclick = () => { obstacles = []; };
+$('#btnTrail').onclick = () => { hw.trail = !hw.trail; $('#btnTrail').classList.toggle('toggle-on', hw.trail); if (!hw.trail) tctx.clearRect(0, 0, trailC.width, trailC.height); };
+$('#btnSensVis').onclick = () => { hw.showSens = !hw.showSens; $('#btnSensVis').classList.toggle('toggle-on', hw.showSens); };
+$('#slBatt').oninput = e => { hw.battV = +e.target.value; $('#valBatt').textContent = hw.battV.toFixed(2) + ' V'; };
+$('#slTemp').oninput = e => { hw.coreTemp = +e.target.value; $('#valTemp').textContent = hw.coreTemp.toFixed(1) + ' °C'; };
+$('#selSpeed').onchange = e => { hw.speedMul = +e.target.value; };
+$('#chkNoise').onchange = e => { hw.noise = e.target.checked; };
+
+/* ---------- afstandsbediening ---------- */
+const REMOTE = [['CH-', 0x45], ['CH', 0x46], ['CH+', 0x47], ['⏮', 0x44], ['⏭', 0x40], ['⏯', 0x43], ['−', 0x07], ['+', 0x15], ['EQ', 0x09],
+  ['0', 0x16], ['100+', 0x19], ['200+', 0x0D], ['1', 0x0C], ['2', 0x18], ['3', 0x5E], ['4', 0x08], ['5', 0x1C], ['6', 0x5A], ['7', 0x42], ['8', 0x52], ['9', 0x4A]];
+const remoteBtns = new Map(); let relTimer = null, pressT = 0;
+function remotePress(code) { clearTimeout(relTimer); hw.remoteCode = code; pressT = performance.now(); for (const [c, b] of remoteBtns) b.classList.toggle('pressed', c === code); }
+function remoteRelease() { const wait = Math.max(0, 160 - (performance.now() - pressT)); clearTimeout(relTimer); relTimer = setTimeout(() => { hw.remoteCode = -1; for (const b of remoteBtns.values()) b.classList.remove('pressed'); }, wait); }
+for (const [label, code] of REMOTE) {
+  const b = document.createElement('button'); b.textContent = label; b.title = '0x' + code.toString(16).toUpperCase().padStart(2, '0');
+  if (/^\d/.test(label)) b.className = 'num';
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); remotePress(code); };
+  b.onpointerup = b.onpointercancel = remoteRelease; $('#remote').appendChild(b); remoteBtns.set(code, b);
+}
+const KEYMAP = { ArrowUp: 0x18, ArrowDown: 0x52, ArrowLeft: 0x08, ArrowRight: 0x5A, ' ': 0x1C, Enter: 0x43, '+': 0x15, '-': 0x07, '0': 0x16, '1': 0x0C, '2': 0x18, '3': 0x5E, '4': 0x08, '5': 0x1C, '6': 0x5A, '7': 0x42, '8': 0x52, '9': 0x4A };
+window.addEventListener('keydown', e => {
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+  const c = KEYMAP[e.key]; if (c !== undefined && !e.ctrlKey && !e.metaKey) { e.preventDefault(); remotePress(c); }
+});
+window.addEventListener('keyup', e => { if (KEYMAP[e.key] !== undefined) remoteRelease(); });
+
+/* ---------- Bluetooth-paneel ---------- */
+for (const b of document.querySelectorAll('[data-bt]')) {
+  const k = b.dataset.bt;
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('pressed'); btSend(JSON.stringify({ [k]: 'Down' })); };
+  b.onpointerup = b.onpointercancel = () => { b.classList.remove('pressed'); btSend(JSON.stringify({ [k]: 'Up' })); };
+}
+for (const b of document.querySelectorAll('[data-btc]')) b.onclick = () => { btSend(JSON.stringify({ [b.dataset.btc]: 'Down' })); setTimeout(() => btSend(JSON.stringify({ [b.dataset.btc]: 'Up' })), 80); };
+for (const b of document.querySelectorAll('[data-btv]')) b.onclick = () => { const [k, v] = b.dataset.btv.split('|'); btSend(JSON.stringify({ [k]: v })); };
+$('#btColorSend').onclick = () => { const h = $('#btColor').value; btSend(JSON.stringify({ RGB: [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)).join(',') })); };
+$('#btSend').onclick = () => { const v = $('#btText').value; if (v) btSend(v); $('#btText').value = ''; };
+$('#btText').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btSend').click(); });
+$('#btClear').onclick = () => { btTerm.innerHTML = ''; };
+
+/* ---------- live uitlezing (10x per seconde) ---------- */
+const lineBars = $('#lineBars'), ledRow = $('#ledRow');
+for (let i = 0; i < 5; i++) lineBars.insertAdjacentHTML('beforeend', `<div class="lb"><div class="bar" id="lb${i}"></div><span class="n" id="ln${i}">0</span></div>`);
+for (let i = 0; i < 4; i++) ledRow.insertAdjacentHTML('beforeend', `<div class="led" id="led${i}">${i}</div>`);
+const setDot = (sel, on) => $(sel).firstElementChild.classList.toggle('on', !!on);
+setInterval(() => {
+  const m = motorDrive(); $('#tLeft').textContent = Math.round(m.l * 100) + ' %'; $('#tRight').textContent = Math.round(m.r * 100) + ' %';
+  $('#tSpeed').textContent = ((robot.vL + robot.vR) / 2).toFixed(1) + ' cm/s';
+  $('#tPos').textContent = robot.x.toFixed(0) + ', ' + robot.y.toFixed(0) + ' cm';
+  $('#tHead').textContent = (((robot.th / DEG) % 360 + 360) % 360).toFixed(0) + '°';
+  $('#tDist').textContent = sonarCm().toFixed(1) + ' cm';
+  const ir = irState(); setDot('#tIrL', ir.l); setDot('#tIrR', ir.r);
+  setDot('#tBuz', hw.pinOut.get(4) || (hw.pinPwm.get(4) || { duty: 0 }).duty > 0); setDot('#tLed', hw.pinOut.get(25));
+  lineRaw().forEach((v, i) => { $('#lb' + i).style.height = Math.max(2, v / 1023 * 100) + '%'; $('#ln' + i).textContent = v; });
+  hw.leds.forEach((c, i) => { const el = $('#led' + i), k = Math.max(c[0], c[1], c[2]); el.style.background = k ? `rgb(${c[0]},${c[1]},${c[2]})` : '#111'; el.style.boxShadow = k ? `0 0 10px rgb(${c[0]},${c[1]},${c[2]})` : 'none'; });
+  $('#arenaBadge').textContent = robot.moving ? 'robot rijdt' : 'robot staat stil';
+  $('#lcdInfo').textContent = hw.lcdBl ? '' : 'achtergrondverlichting uit';
+  updateAudio();
+}, 100);
+
+/* ---------- Python-engine (Pyodide in een worker) ---------- */
+let simWorker = null, simRunning = false, simReady = false;
+let simSab = null, simCtrl = null, simData = null, sabStop = false;
+
+const WORKER_SRC = `
+importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.js");
+let pyodide = null, sab = null, ctrl = null, dataView = null, stopRequested = false;
+const pendingRpc = new Map(); let rpcSeq = 1;
+const enc = new TextEncoder(), dec = new TextDecoder();
+function rpcAsync(payload) {
+  if (stopRequested) return Promise.reject(new Error("KeyboardInterrupt"));
+  return new Promise((resolve, reject) => { const id = rpcSeq++; pendingRpc.set(id, { resolve, reject }); self.postMessage({ type: "rpc", id, payload }); });
+}
+function rpcSync(payload) {
+  if (stopRequested) throw new Error("KeyboardInterrupt");
+  const bytes = enc.encode(JSON.stringify(payload));
+  Atomics.store(ctrl, 1, bytes.length); dataView.set(bytes, 0); Atomics.store(ctrl, 0, 1); Atomics.notify(ctrl, 0);
+  while (true) {
+    const st = Atomics.load(ctrl, 0);
+    if (st === 2) break;
+    if (st === 9) { stopRequested = true; throw new Error("KeyboardInterrupt"); }
+    Atomics.wait(ctrl, 0, st, 20);
+  }
+  const respLen = Atomics.load(ctrl, 1);
+  const resp = JSON.parse(dec.decode(dataView.slice(0, respLen)));
+  Atomics.store(ctrl, 0, 0);
+  if (resp && resp.err) throw new Error(resp.err);
+  return resp ? resp.val : null;
+}
+const callHw = payload => sab ? rpcSync(payload) : rpcAsync(payload);
+async function sleepMsAsync(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (stopRequested) throw new Error("KeyboardInterrupt"); const rem = Math.min(30, end - Date.now()); if (rem > 0) await new Promise(r => setTimeout(r, rem)); }
+}
+function sleepMsSync(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (stopRequested || Atomics.load(ctrl, 0) === 9) { stopRequested = true; throw new Error("KeyboardInterrupt"); }
+    const rem = Math.min(25, end - Date.now()); if (rem > 0) Atomics.wait(ctrl, 2, 0, rem);
+  }
+}
+self._hw_rpc = kw => callHw(kw.toJs({ dict_converter: Object.fromEntries }));
+self._sleep_ms = ms => sab ? sleepMsSync(ms) : sleepMsAsync(ms);
+
+function writeLibs(libs, drv) {
+  pyodide.FS.mkdirTree("/lib");
+  for (const [name, text] of Object.entries(libs)) { if (name.replace("/", "") !== "picogo_drv.py") pyodide.FS.writeFile("/lib/" + name.replace(/^\\//, ""), text); }
+  pyodide.FS.writeFile("/lib/picogo_drv.py", drv);
+}
+const PURGE = "import sys\\nfor _n in list(sys.modules):\\n    if _n in ('picogo','picogo_drv','Motor','ST7789','ws2812','TRSensor') or _n.startswith('_proj_'):\\n        del sys.modules[_n]\\n";
+self.onmessage = async (e) => {
+  const msg = e.data;
+  if (msg.type === "stop") { stopRequested = true; for (const [, p] of pendingRpc) p.reject(new Error("KeyboardInterrupt")); pendingRpc.clear(); return; }
+  if (msg.type === "rpc_res") { const p = pendingRpc.get(msg.id); if (!p) return; pendingRpc.delete(msg.id); if (msg.err) p.reject(new Error(msg.err)); else p.resolve(msg.val); return; }
+  if (msg.type === "init") {
+    sab = msg.sab || null;
+    if (sab) { ctrl = new Int32Array(sab, 0, 4); dataView = new Uint8Array(sab, 16); }
+    try {
+      pyodide = await loadPyodide({ stdout: t => self.postMessage({ type: "out", text: t + "\\n" }), stderr: t => self.postMessage({ type: "err", text: t + "\\n" }) });
+      pyodide.FS.mkdirTree("/lib");
+      pyodide.FS.writeFile("/lib/machine.py", msg.shim);
+      writeLibs(msg.libs, msg.drv);
+      await pyodide.runPythonAsync("import sys\\nfor p in ('/lib', '/'):\\n    if p not in sys.path: sys.path.insert(0, p)\\nimport machine");
+      self.postMessage({ type: "ready" });
+    } catch (err) { self.postMessage({ type: "init_err", text: String(err) }); }
+  } else if (msg.type === "run") {
+    stopRequested = false; if (ctrl) Atomics.store(ctrl, 0, 0);
+    try {
+      writeLibs(msg.libs, msg.drv);
+      await pyodide.runPythonAsync(PURGE);
+      for (const [k, v] of Object.entries(msg.projectFiles || {})) {
+        if (k === "/main.py") continue;
+        const clean = k.startsWith("/") ? k : "/" + k;
+        pyodide.FS.mkdirTree(clean.split("/").slice(0, -1).join("/") || "/");
+        pyodide.FS.writeFile(clean, v);
+        if (clean.startsWith("/voorbeelden/")) continue;
+      }
+      if (sab) { await pyodide.runPythonAsync(msg.code); }
+      else {
+        if (typeof WebAssembly.Suspending !== "function") throw new Error("Deze simulator vereist zonder SharedArrayBuffer een browser met WebAssembly JSPI. Gebruik een recente Chrome/Edge, of host met COOP/COEP voor SharedArrayBuffer.");
+        await pyodide.runPythonAsync("def _sim_exec(source):\\n    exec(compile(source, '<exec>', 'exec'), globals(), globals())");
+        const runner = pyodide.globals.get("_sim_exec");
+        try { await runner.callPromising(msg.code); } finally { runner.destroy(); }
+      }
+      self.postMessage({ type: "done" });
+    } catch (err) {
+      const s = String(err);
+      if (stopRequested || s.includes("KeyboardInterrupt")) self.postMessage({ type: "stopped" });
+      else { self.postMessage({ type: "err", text: s + "\\n" }); self.postMessage({ type: "done" }); }
+    }
+  }
+};
+`;
+
+/* SharedArrayBuffer-brug: wordt direct wakker gemaakt (waitAsync) i.p.v. te pollen */
+function serveSab() {
+  const loop = async () => {
+    while (simCtrl && !sabStop) {
+      const st = Atomics.load(simCtrl, 0);
+      if (st === 1) {
+        const len = Atomics.load(simCtrl, 1);
+        let resp;
+        try { const res = handleHardwareRpc(JSON.parse(dec8.decode(simData.slice(0, len)))); resp = { val: res === undefined ? 0 : res }; } catch (err) { resp = { err: String(err) }; }
+        const b = enc.encode(JSON.stringify(resp));
+        Atomics.store(simCtrl, 1, b.length); simData.set(b, 0); Atomics.store(simCtrl, 0, 2); Atomics.notify(simCtrl, 0);
+        continue;
+      }
+      if (Atomics.waitAsync) { const r = Atomics.waitAsync(simCtrl, 0, st, 30); if (r.async) await r.value; }
+      else await new Promise(r => setTimeout(r, 2));
+    }
+  };
+  loop();
+}
+
+const PY_SHIM = "\"\"\"machine.py (SIMULATIE) - nabootsing van de MicroPython-modules machine / utime.\"\"\"\nimport sys, time as _pytime, js\n\n\ndef _hw_value(kw):\n    import inspect\n    result = js._hw_rpc(kw)\n    if inspect.isawaitable(result):\n        from pyodide.ffi import run_sync\n        result = run_sync(result)\n    return result.to_py() if hasattr(result, \"to_py\") else result\n\n\ndef _rpc(**kw):\n    return _hw_value(kw)\n\n\nclass Pin:\n    IN = 0\n    OUT = 1\n    OPEN_DRAIN = 2\n    PULL_UP = 1\n    PULL_DOWN = 2\n\n    def __init__(self, id, mode=-1, pull=-1, value=None):\n        self.id = 25 if id == \"LED\" else int(id)\n        self._mode = mode\n        if value is not None:\n            self.value(value)\n\n    def init(self, mode=-1, pull=-1, value=None):\n        self._mode = mode\n        if value is not None:\n            self.value(value)\n\n    def value(self, x=None):\n        if x is None:\n            return int(_rpc(op=\"pin_read\", gp=self.id))\n        _rpc(op=\"pin_write\", gp=self.id, val=1 if x else 0)\n\n    def __call__(self, x=None):\n        return self.value(x)\n\n    def on(self):\n        self.value(1)\n\n    def off(self):\n        self.value(0)\n\n    def high(self):\n        self.value(1)\n\n    def low(self):\n        self.value(0)\n\n    def toggle(self):\n        self.value(0 if self.value() else 1)\n\n\nclass PWM:\n    def __init__(self, pin, freq=1000, duty_u16=0):\n        self.gp = pin.id if hasattr(pin, \"id\") else int(pin)\n        self._freq = freq\n        self._duty = duty_u16\n        _rpc(op=\"pwm_set\", gp=self.gp, freq=self._freq, duty=self._duty)\n\n    def freq(self, f=None):\n        if f is None:\n            return self._freq\n        self._freq = int(f)\n        _rpc(op=\"pwm_set\", gp=self.gp, freq=self._freq)\n\n    def duty_u16(self, d=None):\n        if d is None:\n            return self._duty\n        self._duty = int(d)\n        _rpc(op=\"pwm_set\", gp=self.gp, duty=self._duty)\n\n    def deinit(self):\n        _rpc(op=\"pwm_deinit\", gp=self.gp)\n\n\nclass ADC:\n    def __init__(self, pin):\n        p = pin.id if hasattr(pin, \"id\") else int(pin)\n        if p in (0, 1, 2, 3):\n            p += 26\n        self.gp = p\n\n    def read_u16(self):\n        return int(_rpc(op=\"adc_read\", gp=self.gp))\n\n\nclass UART:\n    def __init__(self, id, baudrate=9600, bits=8, parity=None, stop=1, **kw):\n        self.id = int(id)\n        self.baudrate = baudrate\n        _rpc(op=\"uart_init\", id=self.id, baud=int(baudrate))\n\n    def init(self, baudrate=9600, **kw):\n        self.baudrate = baudrate\n\n    def any(self):\n        return int(_rpc(op=\"uart_any\", id=self.id))\n\n    def read(self, n=-1):\n        r = _rpc(op=\"uart_read\", id=self.id, n=int(n))\n        if not r:\n            return None\n        return bytes(r)\n\n    def readline(self):\n        r = _rpc(op=\"uart_readline\", id=self.id)\n        if not r:\n            return None\n        return bytes(r)\n\n    def write(self, buf):\n        if isinstance(buf, str):\n            buf = buf.encode()\n        data = [int(b) for b in bytes(buf)]\n        _rpc(op=\"uart_write\", id=self.id, data=data)\n        return len(data)\n\n    def flush(self):\n        pass\n\n    def deinit(self):\n        pass\n\n\nclass SPI:\n    def __init__(self, *a, **k):\n        pass\n\n    def write(self, buf):\n        pass\n\n\ndef time_pulse_us(pin, level, timeout_us=1000000):\n    return -2\n\n\ndef freq(f=None):\n    return 125000000\n\n\ndef unique_id():\n    return b\"\\xe6\\x61\\x64\\x08\\xa3\\x00\\x00\\x00\"\n\n\ndef reset():\n    raise SystemExit(\"machine.reset()\")\n\n\n# ---- tijdfuncties (utime == time) ----\ndef _sleep(s):\n    _sleep_ms(float(s) * 1000.0)\n\n\ndef _sleep_ms(ms):\n    import inspect\n    result = js._sleep_ms(float(ms))\n    if inspect.isawaitable(result):\n        from pyodide.ffi import run_sync\n        run_sync(result)\n\n\ndef _sleep_us(us):\n    if us >= 1000:\n        _sleep_ms(float(us) / 1000.0)\n\n\n_MASK = 0x3fffffff\n\n\ndef _ticks_ms():\n    return int(_pytime.time() * 1000) & _MASK\n\n\ndef _ticks_us():\n    return int(_pytime.time() * 1000000) & _MASK\n\n\ndef _ticks_diff(a, b):\n    return ((a - b + 0x20000000) & _MASK) - 0x20000000\n\n\ndef _ticks_add(a, b):\n    return (a + b) & _MASK\n\n\n_pytime.sleep = _sleep\n_pytime.sleep_ms = _sleep_ms\n_pytime.sleep_us = _sleep_us\n_pytime.ticks_ms = _ticks_ms\n_pytime.ticks_us = _ticks_us\n_pytime.ticks_diff = _ticks_diff\n_pytime.ticks_add = _ticks_add\nsys.modules[\"utime\"] = _pytime\n\n# ---- handige aliassen uit MicroPython ----\nimport json as _json, binascii as _binascii, random as _random, struct as _struct, os as _os, types as _types\nsys.modules.setdefault(\"ujson\", _json)\nsys.modules.setdefault(\"ubinascii\", _binascii)\nsys.modules.setdefault(\"urandom\", _random)\nsys.modules.setdefault(\"ustruct\", _struct)\nsys.modules.setdefault(\"uos\", _os)\nif \"micropython\" not in sys.modules:\n    _mp = _types.ModuleType(\"micropython\")\n    _mp.const = lambda x: x\n    _mp.mem_info = lambda *a: None\n    _mp.kbd_intr = lambda *a: None\n    sys.modules[\"micropython\"] = _mp\n";
+const PY_DRV_SIM = "\"\"\"\npicogo_drv.py (SIMULATIE-versie)\n\nIn de simulator vervangt dit bestand de hardware-laag.  Alle klassen hebben\ndezelfde namen en methodes als op de echte Pico, maar sturen de virtuele robot\nin het simulatievenster aan.\n\"\"\"\nfrom machine import _rpc\n\nDRV_VERSION = \"1.0.0-sim\"\n\n\ndef color565(r, g, b):\n    c = ((int(r) & 0xF8) << 8) | ((int(g) & 0xFC) << 3) | (int(b) >> 3)\n    return ((c & 0xFF) << 8) | (c >> 8)\n\n\ndef _c(color):\n    if isinstance(color, (tuple, list)):\n        return color565(color[0], color[1], color[2])\n    return int(color)\n\n\nclass MotorDriver:\n    def __init__(self):\n        self.stop()\n\n    def set(self, left, right):\n        _rpc(op=\"motors\", l=float(left), r=float(right))\n\n    def stop(self):\n        _rpc(op=\"motors\", l=0.0, r=0.0, stop=True)\n\n\nclass NeoPixelDriver:\n    def __init__(self, pin=22, num=4):\n        self.num = num\n\n    def write(self, colors):\n        _rpc(op=\"leds\", px=[[int(c[0]), int(c[1]), int(c[2])] for c in colors])\n\n\nclass LineDriver:\n    def read(self):\n        return [int(v) for v in _rpc(op=\"line\")]\n\n\nclass UltrasonicDriver:\n    def __init__(self, trig=14, echo=15):\n        pass\n\n    def measure(self):\n        v = float(_rpc(op=\"ultra\"))\n        if v < 0:\n            return None\n        return v\n\n\nclass ObstacleDriver:\n    def __init__(self, left=3, right=2):\n        pass\n\n    def read(self):\n        r = _rpc(op=\"ir\")\n        return (int(r[0]), int(r[1]))\n\n\nclass RemoteDriver:\n    def __init__(self, pin=5):\n        pass\n\n    def read(self):\n        v = int(_rpc(op=\"remote\"))\n        if v < 0:\n            return None\n        return v\n\n\nclass LcdDriver:\n    \"\"\"Scherm van 240 x 135 pixels.  Tekencommando's worden verzameld en bij\n    show() in één keer naar het virtuele scherm gestuurd.\"\"\"\n\n    def __init__(self):\n        self.width = 240\n        self.height = 135\n        self._q = []\n        _rpc(op=\"lcd\", cmds=[[\"init\"]])\n\n    def _add(self, *cmd):\n        self._q.append(list(cmd))\n        if len(self._q) > 4000:\n            self._flush()\n\n    def _flush(self):\n        if self._q:\n            q = self._q\n            self._q = []\n            _rpc(op=\"lcd\", cmds=q)\n\n    def show(self):\n        self._q.append([\"show\"])\n        self._flush()\n\n    def backlight(self, on=True):\n        self._add(\"bl\", 1 if on else 0)\n\n    def fill(self, c):\n        self._q = [[\"f\", _c(c)]]\n\n    def fill_rect(self, x, y, w, h, c):\n        self._add(\"r\", int(x), int(y), int(w), int(h), _c(c), 1)\n\n    def rect(self, x, y, w, h, c, f=False):\n        self._add(\"r\", int(x), int(y), int(w), int(h), _c(c), 1 if f else 0)\n\n    def hline(self, x, y, w, c):\n        self._add(\"h\", int(x), int(y), int(w), _c(c))\n\n    def vline(self, x, y, h, c):\n        self._add(\"v\", int(x), int(y), int(h), _c(c))\n\n    def line(self, x1, y1, x2, y2, c):\n        self._add(\"l\", int(x1), int(y1), int(x2), int(y2), _c(c))\n\n    def ellipse(self, x, y, xr, yr, c, f=False):\n        self._add(\"e\", int(x), int(y), int(xr), int(yr), _c(c), 1 if f else 0)\n\n    def pixel(self, x, y, c=None):\n        if c is None:\n            self._flush()\n            return int(_rpc(op=\"lcd_pixel\", x=int(x), y=int(y)))\n        self._add(\"p\", int(x), int(y), _c(c))\n\n    def text(self, s, x, y, c=0xFFFF, scale=1):\n        self._add(\"t\", str(s), int(x), int(y), _c(c), int(scale))\n\n    def scroll(self, dx, dy):\n        self._add(\"s\", int(dx), int(dy))\n";
+
+function attachWorker(sab) {
+  simWorker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'application/javascript' })));
+  simWorker.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'rpc') {
+      const res = handleHardwareRpc(m.payload);
+      if (res && typeof res === 'object' && res.err) simWorker.postMessage({ type: 'rpc_res', id: m.id, err: res.err });
+      else simWorker.postMessage({ type: 'rpc_res', id: m.id, val: res === undefined ? 0 : res });
+    } else if (m.type === 'ready') { simReady = true; updateUi(); out('🧪 PicoGo-simulator gereed' + (sab ? '' : ' (async-modus)') + '. Druk op ▶ Uitvoeren.', 'sys'); }
+    else if (m.type === 'init_err') out('Simulator laden mislukt (controleer internetverbinding voor Pyodide CDN): ' + m.text, 'err');
+    else if (m.type === 'out') termWrite(m.text);
+    else if (m.type === 'err') out(m.text.trim(), 'err');
+    else if (m.type === 'stopped') { simRunning = false; resetHardwareState(); out('■ Simulatie gestopt.', 'sys'); updateUi(); }
+    else if (m.type === 'done') { simRunning = false; out('[run-simulatie klaar]', 'sys'); updateUi(); }
+  };
+  simWorker.postMessage({ type: 'init', sab, shim: PY_SHIM, drv: PY_DRV_SIM, libs: simlib.getAll() });
+}
+function initSimulatorEngine() {
+  let sab = null;
+  if (typeof SharedArrayBuffer !== 'undefined') {
+    try { simSab = new SharedArrayBuffer(1 << 20); simCtrl = new Int32Array(simSab, 0, 4); simData = new Uint8Array(simSab, 16); sab = simSab; sabStop = false; serveSab(); } catch { simSab = null; simCtrl = null; }
+  }
+  attachWorker(sab);
+}
+async function runInSimulator(codeOverride) {
+  if (!simReady) { out('De Python-simulator is nog aan het opstarten (eenmalig ±3 sec)…', 'sys'); return; }
+  const isSnippet = codeOverride !== undefined;
+  if (simRunning && !isSnippet) { out('Er draait al een programma in de simulator. Druk eerst op ■ Stop.', 'sys'); return; }
+  if (!isSnippet) resetHardwareState();
+  simRunning = true; updateUi();
+  const code = isSnippet ? codeOverride : cm.getValue();
+  if (!isSnippet) out('▶ Gestart in simulator' + (current ? ' (' + basename(parseId(current).path) + ')' : '') + '…', 'cmd');
+  simWorker.postMessage({ type: 'run', code, drv: PY_DRV_SIM, libs: simlib.getAll(), projectFiles: local.getAllFiles() });
+}
+function stopSimulator() {
+  if (!simRunning && !simWorker) return;
+  if (simCtrl) { Atomics.store(simCtrl, 0, 9); Atomics.notify(simCtrl, 0); Atomics.notify(simCtrl, 2); }
+  if (simWorker) {
+    simWorker.postMessage({ type: 'stop' });
+    if (!simCtrl) { try { simWorker.terminate(); } catch {} simReady = false; simRunning = false; resetHardwareState(); updateUi(); out('■ Simulatie gestopt (worker herstarten)…', 'sys'); attachWorker(null); }
+  }
+}
+
+/* ---------- bibliotheek automatisch naar de echte Pico ---------- */
+let libsSyncedHash = null;
+function libsHash() {
+  const all = simlib.getAll(); let h = 5381, n = 0;
+  for (const k of Object.keys(all).sort()) { const t = k + '\0' + all[k]; n += t.length; for (let i = 0; i < t.length; i++) h = (((h << 5) + h) + t.charCodeAt(i)) | 0; }
+  return (h >>> 0).toString(16) + '-' + n;
+}
+async function ensureLibsOnPico(force) {
+  if (!connected) throw new Error('Niet verbonden met de USB-Pico. Klik op 🔌 Verbinden.');
+  const hash = libsHash();
+  if (!force && libsSyncedHash === hash) return false;
+  if (!force) {
+    let remote = 'none';
+    try { remote = (await session(() => execOrThrow("try:\n    print(open('/lib/picogo.ver').read())\nexcept OSError:\n    print('none')"))).trim(); } catch {}
+    if (remote === hash) { libsSyncedHash = hash; return false; }
+  }
+  const all = simlib.getAll();
+  const list = Object.entries(all).map(([k, v]) => ({ path: '/lib' + (k.startsWith('/') ? k : '/' + k), bytes: enc.encode(v) }));
+  const n = list.length; list.push({ path: '/lib/picogo.ver', bytes: enc.encode(hash) });
+  out('📦 PicoGo-bibliotheek (' + n + ' bestanden) wordt naar /lib op de Pico gekopieerd…', 'sys');
+  setStatus('bibliotheek uploaden…');
+  await pico.writeMany(list); libsSyncedHash = hash;
+  out('✔ PicoGo-bibliotheek staat in /lib op de Pico (versie ' + hash + ').', 'ok');
+  renderTree(); updateUi();
+  return true;
+}
+
+/* ---------- Uitvoeren / Stop / Herstart op basis van gekozen doel ---------- */
+async function runUsb() {
+  if (!connected) { out('Verbind eerst met de USB-Pico (🔌 Verbinden).', 'err'); return; }
+  if (inSession) { out('De USB-Pico is nog bezig. Druk op ■ Stop.', 'sys'); return; }
+  try { await ensureLibsOnPico(); } catch (e) { out('Bibliotheek uploaden mislukt: ' + e.message, 'err'); return; }
+  const code = cm.getValue();
+  out('▶ Uitvoeren op USB-Pico' + (current ? ' (' + basename(parseId(current).path) + ')' : '') + '…', 'cmd');
+  progRunning = true; updateUi();
+  const t0 = performance.now();
+  try {
+    await session(async () => {
+      const r = await rawExec(code, { onOut: t => termWrite(t) });
+      if (r.err.trim()) out(r.err.replace(/\r/g, '').trim(), 'err');
+    });
+  } catch (e) { out(e.message, 'err'); }
+  progRunning = false; roots.pico.cache = null;
+  out('[klaar in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s]', 'sys');
+  termWrite('>>> '); updateUi();
+}
+
+function runActive() {
+  if (targetMode === 'sim') runInSimulator();
+  else runUsb();
+}
+
+$('#btnRun').onclick = runActive;
+$('#btnStop').onclick = async () => {
+  if (targetMode === 'sim') stopSimulator();
+  else if (connected) { try { await send('\x03'); } catch {} }
+};
+$('#btnReset').onclick = async () => {
+  if (targetMode === 'sim') {
+    stopSimulator();
+    resetHardwareState();
+    placeRobot(); lcdExec([['init']]);
+    out('↻ Simulator gereset.', 'sys');
+    return;
+  }
+  if (!connected) return;
+  if (inSession) { out('Druk eerst op ■ Stop.', 'sys'); return; }
+  out('Soft reset…', 'sys');
+  try { await send('\x03\x03'); await sleep(200); await send('\x04'); } catch (e) { out(e.message, 'err'); }
+};
+
+function updateUi() {
+  const b = $('#btnConn');
+  b.textContent = connected ? '🔌 Loskoppelen' : '🔌 Verbinden';
+  b.classList.toggle('on', connected);
+  b.classList.toggle('dimmed', targetMode === 'sim' && !connected);
+
+  for (const id of ['#btnMain', '#bToPico', '#bFromPico', '#bLibsToPico']) {
+    $(id).disabled = !connected;
+  }
+
+  if (targetMode === 'sim') {
+    $('#btnRun').disabled = !simReady || simRunning;
+    $('#btnStop').disabled = !simRunning;
+    $('#btnReset').disabled = false;
+    setStatus(simRunning ? 'simulator: run-modus actief…' : (simReady ? 'simulator gereed' : 'simulator laden…'));
+  } else {
+    $('#btnRun').disabled = !connected || progRunning;
+    $('#btnStop').disabled = !connected;
+    $('#btnReset').disabled = !connected;
+    setStatus(connected ? ('USB-Pico: ' + (machineInfo || 'verbonden')) : 'USB-Pico niet verbonden');
+  }
+}
+
+/* ---------- Shell-invoer ---------- */
+const hist = []; let hi = 0;
+$('#bHelp').onclick = () => {
+  out(`Gebruik:
+  - Kies bovenaan tussen 🧪 Simulator of 🔌 USB-Pico (de bibliotheek wordt automatisch op de Pico gezet).
+  - Sleep de robot of blokken in het tekenvlak, of teken zelf een lijn met ✏️.
+  - Druk op ▶ Uitvoeren (Ctrl+Enter) en op ■ Stop (Ctrl+C).
+  - Typ een Python-statement in de shell, bv.  robot.forward(40)  (na het uitvoeren van een programma met 'robot').
+  - 📖 Handleiding toont alle functies.`, 'sys');
+};
+$('#bClear').onclick = () => { outEl.innerHTML = ''; newLine(); };
+$('#cmd').addEventListener('keydown', async e => {
+  const inp = e.target;
+  if (e.key === 'ArrowUp') { if (hi > 0) inp.value = hist[--hi]; e.preventDefault(); return; }
+  if (e.key === 'ArrowDown') { inp.value = hi < hist.length - 1 ? hist[++hi] : ''; hi = Math.min(hi + 1, hist.length); e.preventDefault(); return; }
+  if (e.key !== 'Enter') return;
+  const line = inp.value; inp.value = '';
+  if (line.trim() === 'clear') { $('#bClear').click(); return; }
+  if (!line.trim()) return;
+  hist.push(line); hi = hist.length;
+  out('>>> ' + line, 'cmd');
+
+  if (targetMode === 'sim') {
+    runInSimulator(line);
+  } else {
+    if (!connected) { out('Verbind eerst met de USB-Pico of schakel naar 🧪 Simulator.', 'err'); return; }
+    try {
+      await send(line + '\r');
+    } catch (err) { out(err.message, 'err'); }
+  }
+});
+
+/* ---------- Bibliotheken Modal ---------- */
+const libMsg = (t, cls) => { const m = $('#libMsg'); m.textContent = t; m.className = 'muted ' + (cls || ''); };
+function renderSimLibList() {
+  const box = $('#simLibList');
+  box.innerHTML = '';
+  for (const k of Object.keys(simlib.getAll()).sort()) {
+    const name = k.slice(1);
+    const row = document.createElement('div'); row.className = 'libitem';
+    row.innerHTML = `<span>📄 ${name}</span><button>Openen</button>`;
+    row.querySelector('button').onclick = () => { closeLib(); openFile('simlib:/' + name); };
+    box.appendChild(row);
+  }
+}
+async function renderLibInstalled() {
+  const box = $('#libInstalled');
+  if (!connected) { box.innerHTML = '<span class="muted">niet verbonden met USB-Pico</span>'; return; }
+  box.innerHTML = '<span class="muted">laden…</span>';
+  try {
+    roots.pico.cache = null; const es = await roots.pico.list('/lib');
+    box.innerHTML = '';
+    if (!es.length) { box.innerHTML = '<span class="muted">(nog niets in /lib op USB-Pico)</span>'; return; }
+    for (const e of es.sort((a, b) => a.name.localeCompare(b.name))) {
+      const row = document.createElement('div'); row.className = 'libitem';
+      row.innerHTML = `<span>${e.dir ? '📁 ' : '📄 '}${e.name}</span>`;
+      box.appendChild(row);
+    }
+  } catch (e) { box.innerHTML = '<span class="no">' + e.message + '</span>'; }
+}
+const openLibsModal = () => {
+  $('#libBack').classList.add('open'); libMsg('');
+  renderSimLibList();
+  renderLibInstalled();
+};
+$('#btnSimLibs').onclick = openLibsModal;
+$('#libRefresh').onclick = renderLibInstalled;
+$('#libUpload').onclick = () => $('#libFile').click();
+$('#libFile').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  for (const f of fs) {
+    const b = new Uint8Array(await f.arrayBuffer());
+    await simlib.writeBytes('/' + f.name, b);
+    if (connected) await pico.writeBytes('/lib/' + f.name, b);
+  }
+  libMsg('✔ Toegevoegd aan /lib: ' + fs.map(f => f.name).join(', '), 'yes');
+  renderSimLibList(); renderLibInstalled(); renderTree();
+};
+const closeLib = () => $('#libBack').classList.remove('open');
+$('#libClose').onclick = closeLib;
+$('#libBack').onclick = e => { if (e.target.id === 'libBack') closeLib(); };
+
+/* ---------- Info Modal ---------- */
+$('#btnInfo').onclick = () => {
+  const ok = (b, t, nee) => '<li><span class="' + (b ? 'yes">✔' : 'no">✘') + '</span> ' + (b ? t : nee) + '</li>';
+  $('#infoBrowser').innerHTML =
+    ok(!!navigator.serial, 'Web Serial werkt: fysieke USB-Pico koppelen kan', 'Web Serial ontbreekt: gebruik Chrome of Edge voor USB-Pico') +
+    ok(typeof SharedArrayBuffer !== 'undefined', 'Live Simulator-engine (SharedArrayBuffer) actief', 'Async simulator-modus actief (geen SharedArrayBuffer vereist)');
+  $('#infoBack').classList.add('open');
+};
+const closeInfo = () => $('#infoBack').classList.remove('open');
+$('#infoClose').onclick = closeInfo;
+$('#infoBack').onclick = e => { if (e.target.id === 'infoBack') closeInfo(); };
+const closeManual = () => $('#manualBack').classList.remove('open');
+$('#btnManual').onclick = () => $('#manualBack').classList.add('open');
+$('#manualClose').onclick = closeManual;
+$('#manualBack').onclick = e => { if (e.target.id === 'manualBack') closeManual(); };
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { closeInfo(); closeLib(); closeManual(); } });
+
+/* ---------- Splitters & Start ---------- */
+let dragH = false, dragV = false;
+$('#split').onmousedown = e => { dragH = true; e.preventDefault(); };
+$('#vsplit').onmousedown = e => { dragV = true; e.preventDefault(); };
+window.addEventListener('mousemove', e => {
+  if (dragH) {
+    const r = $('#work').getBoundingClientRect();
+    $('#term').style.height = Math.min(Math.max(r.bottom - e.clientY, 80), r.height - 140) + 'px';
+    cm.refresh();
+  }
+  if (dragV) {
+    const r = $('#main').getBoundingClientRect();
+    const w = Math.min(Math.max(r.right - e.clientX, 310), r.width - 360);
+    $('#simPane').style.width = w + 'px';
+    cm.refresh();
+  }
+});
+window.addEventListener('mouseup', () => { dragH = false; dragV = false; });
+
+(async () => {
+  clearFloor(); loadScene('obstakels');
+  requestAnimationFrame(render);
+  updateUi();
+  await renderTree();
+  await openFile('local:/main.py');
+  initSimulatorEngine();
+})();
+
+</script>
+</body></html>
